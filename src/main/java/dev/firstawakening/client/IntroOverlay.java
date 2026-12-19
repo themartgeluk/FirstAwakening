@@ -4,12 +4,16 @@ import dev.firstawakening.FirstAwakeningClient;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderPipelines;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
 
 /** Draws the custom interstitial, cinematic letterbox, fades, and blinks. */
 public final class IntroOverlay {
     private static final Identifier LAYER_ID = Identifier.of(FirstAwakeningClient.MOD_ID, "intro_overlay");
+    private static final Identifier SPINNER_TEXTURE =
+            Identifier.of(FirstAwakeningClient.MOD_ID, "textures/gui/grass_block_spinner.png");
 
     private IntroOverlay() {}
 
@@ -54,35 +58,44 @@ public final class IntroOverlay {
         int centerY = height / 2 - 8;
         int ticks = controller.getPhaseTicks();
 
-        // Twelve softly rotating marks form a restrained loading glyph.
-        for (int i = 0; i < 12; i++) {
-            double angle = (i * Math.PI * 2.0 / 12.0) + ticks * 0.075;
-            int x = centerX + (int) Math.round(Math.cos(angle) * 17.0);
-            int y = centerY - 38 + (int) Math.round(Math.sin(angle) * 17.0);
-            int distance = Math.floorMod(i - ticks / 4, 12);
-            int shade = 110 + (11 - distance) * 13;
-            int color = (Math.min(255, shade) << 24) | 0x00FFFFFF;
-            context.fill(x - 1, y - 3, x + 2, y + 4, color);
-        }
+        // The supplied grass-block artwork is the loader's rotating emblem.
+        int iconSize = Math.min(58, Math.max(38, height / 11));
+        context.getMatrices().push();
+        context.getMatrices().translate(centerX, centerY - 43, 0.0f);
+        context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(ticks * 2.4f));
+        context.getMatrices().translate(-iconSize / 2.0f, -iconSize / 2.0f, 0.0f);
+        context.drawTexture(
+                RenderPipelines.GUI_TEXTURED,
+                SPINNER_TEXTURE,
+                0,
+                0,
+                0.0f,
+                0.0f,
+                iconSize,
+                iconSize,
+                128,
+                128
+        );
+        context.getMatrices().pop();
 
         context.drawCenteredTextWithShadow(
                 client.textRenderer,
                 Text.literal("FIRST AWAKENING"),
                 centerX,
-                centerY - 4,
+                centerY + 1,
                 0xFFF4F4F4
         );
         context.drawCenteredTextWithShadow(
                 client.textRenderer,
                 Text.literal("Preparing your world"),
                 centerX,
-                centerY + 17,
+                centerY + 22,
                 0xFF9A9DA5
         );
 
         int barWidth = Math.min(220, Math.max(112, width / 3));
         int left = centerX - barWidth / 2;
-        int top = centerY + 43;
+        int top = centerY + 48;
         context.fill(left, top, left + barWidth, top + 3, 0xFF292B30);
         int progressWidth = Math.round(barWidth * controller.getLoadingProgress());
         if (progressWidth > 0) {

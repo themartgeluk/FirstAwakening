@@ -1,5 +1,6 @@
 package dev.firstawakening.client;
 
+import dev.firstawakening.FirstAwakeningClient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -26,34 +27,21 @@ final class SeenWorldStore {
 
     static boolean hasSeen(MinecraftClient client) {
         String key = worldKey(client);
-        if (key == null) {
-            return false;
-        }
+        if (key == null) return false;
         load();
         return SEEN.contains(stableId(key));
     }
 
     static void markSeen(MinecraftClient client) {
         String key = worldKey(client);
-        if (key == null) {
-            return;
-        }
-
+        if (key == null) return;
         load();
         String id = stableId(key);
-        if (!SEEN.add(id)) {
-            return;
-        }
-
+        if (!SEEN.add(id)) return;
         try {
             Files.createDirectories(FILE.getParent());
-            Files.writeString(
-                    FILE,
-                    id + System.lineSeparator(),
-                    StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.APPEND
-            );
+            Files.writeString(FILE, id + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException exception) {
             FirstAwakeningClient.LOGGER.warn("Could not save First Awakening world history.", exception);
         }
@@ -65,12 +53,10 @@ final class SeenWorldStore {
             return "singleplayer:" + integratedServer.getSavePath(WorldSavePath.ROOT)
                     .toAbsolutePath().normalize();
         }
-
         ClientPlayNetworkHandler handler = client.getNetworkHandler();
         if (handler != null && handler.getConnection().getAddress() != null) {
             return "multiplayer:" + handler.getConnection().getAddress();
         }
-
         return null;
     }
 
@@ -79,15 +65,9 @@ final class SeenWorldStore {
     }
 
     private static void load() {
-        if (loaded) {
-            return;
-        }
+        if (loaded) return;
         loaded = true;
-
-        if (!Files.isRegularFile(FILE)) {
-            return;
-        }
-
+        if (!Files.isRegularFile(FILE)) return;
         try {
             SEEN.addAll(Files.readAllLines(FILE, StandardCharsets.UTF_8));
         } catch (IOException exception) {
