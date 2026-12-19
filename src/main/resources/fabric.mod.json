@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "firstawakening",
+  "version": "${version}",
+  "name": "First Awakening",
+  "description": "A cinematic first-entry sequence for Minecraft worlds.",
+  "authors": ["themartgeluk"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.firstawakening.FirstAwakeningClient"] },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
