@@ -31,8 +31,19 @@ jobs:
         with:
           gradle-version: "9.2.1"
 
-      - name: Build mod
-        run: gradle --no-daemon clean build
+      - name: Build mod (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon clean build --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed on attempt $attempt; waiting before retrying dependency resolution..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
