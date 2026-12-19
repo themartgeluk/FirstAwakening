@@ -7,7 +7,12 @@
   "authors": ["themartgeluk"],
   "license": "MIT",
   "environment": "client",
-  "entrypoints": { "client": ["dev.firstawakening.FirstAwakeningClient"] },
+  "entrypoints": {
+    "client": ["dev.firstawakening.FirstAwakeningClient"]
+  },
+  "mixins": [
+    "firstawakening.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",

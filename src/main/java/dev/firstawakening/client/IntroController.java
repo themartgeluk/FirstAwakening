@@ -1,9 +1,14 @@
 package dev.firstawakening.client;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.math.MathHelper;
 
-/** Owns the one-shot intro lifecycle; rendering and camera work stay separate. */
+/**
+ * Coordinates the one-shot cinematic. The falling shot is camera-only: the
+ * real player stays at the server-authoritative spawn position.
+ */
 public final class IntroController {
     public enum Phase {
         IDLE, DARKEN, LOADING, REVEAL, EYES_OPEN, FIRST_BLINK,
@@ -11,57 +16,155 @@ public final class IntroController {
     }
 
     private static final IntroController INSTANCE = new IntroController();
+
     private static final int DARKEN_TICKS = 24;
     private static final int LOADING_TICKS = 64;
     private static final int REVEAL_TICKS = 42;
-    private static final int EYES_OPEN_TICKS = 28;
-    private static final int BLINK_TICKS = 8;
+    private static final int EYES_OPEN_TICKS = 32;
+    private static final int BLINK_TICKS = 9;
     private static final int BETWEEN_BLINKS_TICKS = 22;
+    private static final int FALLING_TICKS = 110;
+    private static final int LANDING_TICKS = 12;
+    private static final int RETURN_TICKS = 24;
+    private static final double FALL_HEIGHT = 72.0;
+    private static final float MAX_STEER = 2.6f;
+    private static final float STEER_ACCELERATION = 0.075f;
 
     private Phase phase = Phase.IDLE;
     private int phaseTicks;
     private boolean worldWasPresent;
     private boolean introConsumedForSession;
+    private boolean cameraActive;
     private ClientWorld lastWorld;
+    private double anchorX;
+    private double anchorY;
+    private double anchorZ;
+    private float anchorYaw;
+    private float anchorPitch;
+    private float steerOffset;
+    private float steerTarget;
+    private int fallTicks;
+    private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
     private IntroController() {}
-    public static IntroController getInstance() { return INSTANCE; }
+
+    public static IntroController getInstance() {
+        return INSTANCE;
+    }
 
     public void tick(MinecraftClient client) {
         ClientWorld currentWorld = client.world;
         if (currentWorld == null) {
             worldWasPresent = false;
             lastWorld = null;
-            if (client.getNetworkHandler() == null) resetTransientState();
+            if (client.getNetworkHandler() == null) {
+                resetTransientState(client);
+            }
             return;
         }
 
         if (!worldWasPresent || currentWorld != lastWorld) {
             worldWasPresent = true;
             lastWorld = currentWorld;
-            if (!introConsumedForSession) beginIntro();
+            if (!introConsumedForSession && client.player != null) {
+                beginIntro(client);
+            }
         }
 
-        if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
+        if (phase == Phase.IDLE || phase == Phase.COMPLETE) {
+            return;
+        }
+
         phaseTicks++;
         switch (phase) {
             case DARKEN -> advanceAfter(DARKEN_TICKS, Phase.LOADING);
             case LOADING -> advanceAfter(LOADING_TICKS, Phase.REVEAL);
-            case REVEAL -> advanceAfter(REVEAL_TICKS, Phase.EYES_OPEN);
-            case EYES_OPEN -> advanceAfter(EYES_OPEN_TICKS, Phase.FIRST_BLINK);
-            case FIRST_BLINK -> advanceAfter(BLINK_TICKS, Phase.BETWEEN_BLINKS);
-            case BETWEEN_BLINKS -> advanceAfter(BETWEEN_BLINKS_TICKS, Phase.SECOND_BLINK);
-            case SECOND_BLINK -> advanceAfter(BLINK_TICKS, Phase.FALLING);
-            // Camera/physics phases are reserved for the next implementation stage.
-            case FALLING, LANDING, RETURN_TO_PLAYER -> { }
-            default -> { }
+            case REVEAL -> {
+                if (phaseTicks >= REVEAL_TICKS) {
+                    beginFall(client);
+                    phase = Phase.EYES_OPEN;
+                    phaseTicks = 0;
+                }
+            }
+            case EYES_OPEN -> {
+                updateFall(client);
+                advanceAfter(EYES_OPEN_TICKS, Phase.FIRST_BLINK);
+            }
+            case FIRST_BLINK -> {
+                updateFall(client);
+                advanceAfter(BLINK_TICKS, Phase.BETWEEN_BLINKS);
+            }
+            case BETWEEN_BLINKS -> {
+                updateFall(client);
+                advanceAfter(BETWEEN_BLINKS_TICKS, Phase.SECOND_BLINK);
+            }
+            case SECOND_BLINK -> {
+                updateFall(client);
+                advanceAfter(BLINK_TICKS, Phase.FALLING);
+            }
+            case FALLING -> {
+                updateFall(client);
+                advanceAfter(FALLING_TICKS, Phase.LANDING);
+            }
+            case LANDING -> {
+                steerTarget = 0.0f;
+                steerOffset = MathHelper.lerp(0.22f, steerOffset, 0.0f);
+                advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
+            }
+            case RETURN_TO_PLAYER -> {
+                steerOffset = MathHelper.lerp(0.28f, steerOffset, 0.0f);
+                if (phaseTicks >= RETURN_TICKS) {
+                    phase = Phase.COMPLETE;
+                    phaseTicks = 0;
+                    cameraActive = false;
+                    restorePerspective(client);
+                }
+            }
+            default -> {
+            }
         }
     }
 
-    private void beginIntro() {
+    private void beginIntro(MinecraftClient client) {
         introConsumedForSession = true;
+        previousPerspective = client.options.getPerspective();
+        client.options.setPerspective(Perspective.FIRST_PERSON);
         phase = Phase.DARKEN;
         phaseTicks = 0;
+    }
+
+    private void beginFall(MinecraftClient client) {
+        if (client.player == null) {
+            phase = Phase.FALLING;
+            fallTicks = FALLING_TICKS;
+            cameraActive = false;
+            return;
+        }
+
+        anchorX = client.player.getX();
+        anchorY = client.player.getEyeY();
+        anchorZ = client.player.getZ();
+        anchorYaw = client.player.getYaw();
+        anchorPitch = client.player.getPitch();
+        steerOffset = 0.0f;
+        steerTarget = 0.0f;
+        fallTicks = 0;
+        cameraActive = true;
+    }
+
+    private void updateFall(MinecraftClient client) {
+        if (!cameraActive) {
+            return;
+        }
+
+        fallTicks = Math.min(FALLING_TICKS, fallTicks + 1);
+        boolean left = client.options.leftKey.isPressed();
+        boolean right = client.options.rightKey.isPressed();
+        if (left != right) {
+            steerTarget += left ? -STEER_ACCELERATION : STEER_ACCELERATION;
+            steerTarget = MathHelper.clamp(steerTarget, -MAX_STEER, MAX_STEER);
+        }
+        steerOffset = MathHelper.lerp(0.16f, steerOffset, steerTarget);
     }
 
     private void advanceAfter(int duration, Phase next) {
@@ -71,16 +174,40 @@ public final class IntroController {
         }
     }
 
-    private void resetTransientState() {
+    private void restorePerspective(MinecraftClient client) {
+        if (client.options != null) {
+            client.options.setPerspective(previousPerspective);
+        }
+    }
+
+    private void resetTransientState(MinecraftClient client) {
+        restorePerspective(client);
         phase = Phase.IDLE;
         phaseTicks = 0;
         worldWasPresent = false;
         lastWorld = null;
         introConsumedForSession = false;
+        cameraActive = false;
+        fallTicks = 0;
+        steerOffset = 0.0f;
+        steerTarget = 0.0f;
     }
 
-    public Phase getPhase() { return phase; }
-    public int getPhaseTicks() { return phaseTicks; }
+    public boolean isMovementLocked() {
+        return phase != Phase.IDLE && phase != Phase.COMPLETE;
+    }
+
+    public boolean isCameraActive() {
+        return cameraActive && phase != Phase.IDLE && phase != Phase.COMPLETE;
+    }
+
+    public Phase getPhase() {
+        return phase;
+    }
+
+    public int getPhaseTicks() {
+        return phaseTicks;
+    }
 
     public float getOverlayAlpha() {
         return switch (phase) {
@@ -88,22 +215,64 @@ public final class IntroController {
             case LOADING -> 1.0f;
             case REVEAL -> 1.0f - smooth(phaseTicks / (float) REVEAL_TICKS);
             case FIRST_BLINK, SECOND_BLINK -> blink(phaseTicks / (float) BLINK_TICKS);
+            case LANDING -> 0.16f * (1.0f - smooth(phaseTicks / (float) LANDING_TICKS));
             default -> 0.0f;
         };
     }
 
     public float getLoadingProgress() {
-        if (phase != Phase.LOADING) return 0.0f;
+        if (phase != Phase.LOADING) {
+            return 0.0f;
+        }
         return Math.min(1.0f, phaseTicks / (float) LOADING_TICKS);
     }
 
+    public double getCameraX() {
+        double radians = Math.toRadians(anchorYaw);
+        return anchorX + Math.cos(radians) * steerOffset;
+    }
+
+    public double getCameraY() {
+        float progress = smooth(fallTicks / (float) FALLING_TICKS);
+        return anchorY + FALL_HEIGHT * (1.0f - progress);
+    }
+
+    public double getCameraZ() {
+        double radians = Math.toRadians(anchorYaw);
+        return anchorZ + Math.sin(radians) * steerOffset;
+    }
+
+    public float getCameraYaw(MinecraftClient client, float tickProgress) {
+        if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
+            float amount = smooth(phaseTicks / (float) RETURN_TICKS);
+            return lerpAngle(anchorYaw, client.player.getYaw(tickProgress), amount);
+        }
+        return anchorYaw;
+    }
+
+    public float getCameraPitch(MinecraftClient client, float tickProgress) {
+        if (phase == Phase.LANDING) {
+            float amount = smooth(phaseTicks / (float) LANDING_TICKS);
+            return MathHelper.lerp(amount, 78.0f, anchorPitch);
+        }
+        if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
+            float amount = smooth(phaseTicks / (float) RETURN_TICKS);
+            return MathHelper.lerp(amount, anchorPitch, client.player.getPitch(tickProgress));
+        }
+        return 78.0f;
+    }
+
+    private static float lerpAngle(float start, float end, float amount) {
+        return start + MathHelper.wrapDegrees(end - start) * amount;
+    }
+
     private static float smooth(float value) {
-        float t = Math.max(0.0f, Math.min(1.0f, value));
+        float t = MathHelper.clamp(value, 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
 
     private static float blink(float value) {
-        float t = Math.max(0.0f, Math.min(1.0f, value));
+        float t = MathHelper.clamp(value, 0.0f, 1.0f);
         return 1.0f - Math.abs(2.0f * t - 1.0f);
     }
 }

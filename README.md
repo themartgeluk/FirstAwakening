@@ -2,11 +2,24 @@
 
 A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabric**.
 
-## Current development status
+## Implemented
 
-This branch contains the Gradle/Fabric project setup, a one-shot world-entry lifecycle controller, and a HUD overlay for the fade to black, a simple custom interstitial with a progress bar, the reveal, and two eye blinks.
+- Client-only first-world-entry trigger, once per connection/session.
+- Fade to black and a branded interstitial with a timed progress indicator.
+- Fade back into the world.
+- Two full eye-blink transitions.
+- Camera-only sky-fall shot beginning as the eyes open and continuing through both blinks.
+- Limited left/right camera steering during the fall (A/D by default).
+- Brief landing impact pulse and smooth camera transition back to the player's real first-person view.
+- Ordinary movement input is suppressed while the sequence plays.
+- The actual player entity is not teleported or moved by the cinematic; this avoids client/server position desynchronization in multiplayer.
 
-**Still not implemented:** replacing Minecraft's actual world-loading screen, the sky-fall camera/scene, limited steering, landing animation, and smooth return to the vanilla camera. The interstitial currently appears after the client world is attached; it does not replace the vanilla loading process. No real player movement is performed yet.
+## Important limitations
+
+- The interstitial is rendered after the client world is attached. It does **not** replace Minecraft's true world-loading screen.
+- The fall is a cinematic camera path, not physical player flight. The player remains at the server-authoritative spawn position.
+- A custom player-body landing animation using the player's skin is not implemented yet.
+- In-game testing is still required, especially with other client mods and multiplayer servers.
 
 ## Build
 
@@ -24,5 +37,3 @@ The distributable JAR is written to `build/libs/`.
 - Fabric Loader 0.18.1+
 - Fabric API 0.141.7+1.21.11
 - Java 21
-
-The intro is client-side and is intended not to replay on ordinary death/respawn.
