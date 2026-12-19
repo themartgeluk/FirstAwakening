@@ -24,6 +24,8 @@ public final class IntroController {
     private static final int BLINK_TICKS = 9;
     private static final int BETWEEN_BLINKS_TICKS = 22;
     private static final int FALLING_TICKS = 110;
+    private static final int CAMERA_FALL_TICKS =
+            EYES_OPEN_TICKS + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_TICKS = 12;
     private static final int RETURN_TICKS = 24;
     private static final double FALL_HEIGHT = 72.0;
@@ -136,7 +138,7 @@ public final class IntroController {
     private void beginFall(MinecraftClient client) {
         if (client.player == null) {
             phase = Phase.FALLING;
-            fallTicks = FALLING_TICKS;
+            fallTicks = CAMERA_FALL_TICKS;
             cameraActive = false;
             return;
         }
@@ -157,7 +159,7 @@ public final class IntroController {
             return;
         }
 
-        fallTicks = Math.min(FALLING_TICKS, fallTicks + 1);
+        fallTicks = Math.min(CAMERA_FALL_TICKS, fallTicks + 1);
         boolean left = client.options.leftKey.isPressed();
         boolean right = client.options.rightKey.isPressed();
         if (left != right) {
@@ -232,8 +234,9 @@ public final class IntroController {
         return anchorX + Math.cos(radians) * steerOffset;
     }
 
-    public double getCameraY() {
-        float progress = smooth(fallTicks / (float) FALLING_TICKS);
+    public double getCameraY(float tickProgress) {
+        float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f))
+                / (float) CAMERA_FALL_TICKS);
         return anchorY + FALL_HEIGHT * (1.0f - progress);
     }
 
@@ -247,7 +250,11 @@ public final class IntroController {
             float amount = smooth(phaseTicks / (float) RETURN_TICKS);
             return lerpAngle(anchorYaw, client.player.getYaw(tickProgress), amount);
         }
-        return anchorYaw;
+        float drift = (phase == Phase.EYES_OPEN || phase == Phase.FIRST_BLINK
+                || phase == Phase.BETWEEN_BLINKS || phase == Phase.SECOND_BLINK
+                || phase == Phase.FALLING)
+                ? (float) Math.sin((fallTicks + tickProgress) * 0.065f) * 0.65f : 0.0f;
+        return anchorYaw + drift;
     }
 
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
@@ -259,7 +266,7 @@ public final class IntroController {
             float amount = smooth(phaseTicks / (float) RETURN_TICKS);
             return MathHelper.lerp(amount, anchorPitch, client.player.getPitch(tickProgress));
         }
-        return 78.0f;
+        return 78.0f + (float) Math.sin((fallTicks + tickProgress) * 0.045f) * 0.35f;
     }
 
     private static float lerpAngle(float start, float end, float amount) {

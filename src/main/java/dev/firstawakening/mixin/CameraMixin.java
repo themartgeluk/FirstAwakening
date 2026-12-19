@@ -35,7 +35,7 @@ public abstract class CameraMixin {
             return;
         }
 
-        this.setPos(intro.getCameraX(), intro.getCameraY(), intro.getCameraZ());
+        this.setPos(intro.getCameraX(), intro.getCameraY(tickProgress), intro.getCameraZ());
         this.setRotation(
                 intro.getCameraYaw(client, tickProgress),
                 intro.getCameraPitch(client, tickProgress)
