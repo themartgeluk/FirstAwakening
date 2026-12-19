@@ -68,8 +68,13 @@ public final class IntroController {
         if (!worldWasPresent || currentWorld != lastWorld) {
             worldWasPresent = true;
             lastWorld = currentWorld;
-            if (!introConsumedForSession && client.player != null) {
-                beginIntro(client);
+            if (!introConsumedForSession) {
+                if (SeenWorldStore.hasSeen(client)) {
+                    introConsumedForSession = true;
+                    phase = Phase.COMPLETE;
+                } else if (client.player != null) {
+                    beginIntro(client);
+                }
             }
         }
 
@@ -119,6 +124,7 @@ public final class IntroController {
                     phase = Phase.COMPLETE;
                     phaseTicks = 0;
                     cameraActive = false;
+                    SeenWorldStore.markSeen(client);
                     restorePerspective(client);
                 }
             }
