@@ -89,7 +89,8 @@ public final class IntroController {
         }
         if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
         if (client.player == null || !client.player.isAlive() || client.player.hasVehicle()
-                || client.player.isSpectator() || client.player.getAbilities().flying
+                || client.player.isSpectator() || client.player.getAbilities().creativeMode
+                || client.player.getAbilities().flying
                 || client.player.isTouchingWater() || client.player.isInLava()
                 || client.player.getHealth() < lastHealth) {
             abortIntro(client);
