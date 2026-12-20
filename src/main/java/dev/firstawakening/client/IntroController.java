@@ -424,7 +424,7 @@ public final class IntroController {
         return anchorX - Math.cos(radians) * side - Math.sin(radians) * forward;
     }
 
-    public double getCameraY(float tickProgress) {
+    public double getCameraY(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double cinematicY = landingY + 2.0;
             if (phase == Phase.LANDING) {
@@ -432,7 +432,8 @@ public final class IntroController {
                 return cinematicY + 0.18 * Math.sin(t * Math.PI) * (1.0 - t);
             }
             float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
-            return MathHelper.lerp(t, cinematicY, landingY + 1.62);
+            double playerEyeY = client.player != null ? client.player.getEyeY() : landingY + 1.62;
+            return MathHelper.lerp(t, cinematicY, playerEyeY);
         }
         float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
         return anchorY + FALL_HEIGHT * (1.0 - progress);
