@@ -44,13 +44,13 @@ World history is stored at `config/firstawakening/seen-worlds.txt` as salted ide
 
 ## Build
 
-Requires JDK 21 and Gradle 9.2.1 or newer. The build uses a pinned Fabric Loom release and CI runs both unit tests and the mod build:
+Requires JDK 21. The checked-in Gradle Wrapper downloads the pinned Gradle 9.2.1 distribution automatically. CI runs unit tests and the mod build:
 
 ```sh
-gradle test build
+./gradlew test build
 ```
 
-A checked-in Gradle Wrapper is still to be added; until then, install Gradle 9.2.1+ locally.
+On Windows, run `gradlew.bat test build`.
 
 The distributable JAR is written to `build/libs/`.
 
