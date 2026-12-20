@@ -147,7 +147,7 @@ final class SeenWorldStore {
             }
             salt = new byte[32];
             new SecureRandom().nextBytes(salt);
-            Files.write(SALT_FILE, salt, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            Files.write(SALT_FILE, salt, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
             return salt;
         } catch (IOException exception) {
             FirstAwakeningClient.LOGGER.warn("Could not persist the history salt; world history may reset next launch.", exception);
