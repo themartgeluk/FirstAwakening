@@ -21,7 +21,7 @@ A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabr
 
 - The interstitial is rendered after the client world is attached. It does **not** replace Minecraft's true world-loading screen.
 - The fall itself remains a cinematic camera path; the player is placed at the selected safe landing column at the landing cut rather than physically simulated falling through the world.
-- Client-side position changes are sent through normal player movement updates. Multiplayer servers with strict movement validation or anti-cheat may correct or reject a large landing adjustment; this still needs in-game testing on both singleplayer and multiplayer.
+- In singleplayer, the selected landing is also synchronized to the integrated server and checked again there before the server moves the player. On remote multiplayer servers, the mod is still client-side only: the client sends its normal movement update, but the server remains authoritative and may correct or reject the landing adjustment. A server-side companion would be needed for guaranteed authoritative landing on remote servers.
 - In-game testing is still required, especially with other client mods and multiplayer servers.
 
 The local history file is stored at `config/firstawakening/seen-worlds.txt`. It contains stable IDs, not readable world names or server addresses.
