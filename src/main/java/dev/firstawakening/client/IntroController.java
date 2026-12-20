@@ -7,12 +7,13 @@ import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.Heightmap;
 
-/**
- * Coordinates the one-shot cinematic. The falling shot is camera-only: the
- * real player stays at the server-authoritative spawn position.
- */
+/** Coordinates the one-shot cinematic, including its steerable landing target. */
 public final class IntroController {
     public enum Phase {
         IDLE, DARKEN, LOADING, REVEAL, EYES_OPEN, FIRST_BLINK,
@@ -29,14 +30,17 @@ public final class IntroController {
     private static final int FALLING_TICKS = 110;
     private static final int CAMERA_FALL_TICKS = REVEAL_TICKS + EYES_OPEN_TICKS
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
-    private static final int LANDING_TICKS = 12;
-    private static final int RETURN_TICKS = 24;
+    private static final int LANDING_TICKS = 18;
+    private static final int RETURN_TICKS = 28;
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
     private static final double FALL_HEIGHT = 72.0;
-    private static final float MAX_STEER = 2.6f;
-    private static final float STEER_ACCELERATION = 0.075f;
+    private static final float MAX_SIDE_STEER = 4.0f;
+    private static final float MAX_FORWARD_STEER = 5.0f;
+    private static final float STEER_ACCELERATION = 0.085f;
+    private static final float STEER_RESPONSE = 0.18f;
     private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 18;
+    private static final double LANDING_CAMERA_DISTANCE = 3.4;
 
     private Phase phase = Phase.IDLE;
     private int phaseTicks;
@@ -48,8 +52,10 @@ public final class IntroController {
     private PositionedSoundInstance windSound;
     private ClientWorld lastWorld;
     private double anchorX, anchorY, anchorZ;
+    private double landingX, landingY, landingZ;
     private float anchorYaw, anchorPitch;
-    private float steerOffset, steerTarget;
+    private float sideOffset, sideTarget;
+    private float forwardOffset, forwardTarget;
     private int fallTicks;
     private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
@@ -79,7 +85,6 @@ public final class IntroController {
         if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
 
         phaseTicks++;
-
         switch (phase) {
             case DARKEN -> advanceAfter(DARKEN_TICKS, Phase.LOADING);
             case LOADING -> {
@@ -100,13 +105,22 @@ public final class IntroController {
             case SECOND_BLINK -> { updateFall(client); advanceAfter(BLINK_TICKS, Phase.FALLING); }
             case FALLING -> { updateFall(client); advanceAfter(FALLING_TICKS, Phase.LANDING); }
             case LANDING -> {
-                stopWind(client);
-                steerTarget = 0.0f;
-                steerOffset = MathHelper.lerp(0.22f, steerOffset, 0.0f);
+                if (phaseTicks == 1) {
+                    stopWind(client);
+                    resolveAndApplyLanding(client);
+                    // The custom camera is detached, but third-person rendering is enabled
+                    // briefly so the local player's actual skin is visible in the shot.
+                    client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+                }
+                sideTarget = 0.0f;
+                forwardTarget = 0.0f;
+                sideOffset = MathHelper.lerp(0.22f, sideOffset, 0.0f);
+                forwardOffset = MathHelper.lerp(0.22f, forwardOffset, 0.0f);
                 advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
             }
             case RETURN_TO_PLAYER -> {
-                steerOffset = MathHelper.lerp(0.28f, steerOffset, 0.0f);
+                sideOffset = MathHelper.lerp(0.28f, sideOffset, 0.0f);
+                forwardOffset = MathHelper.lerp(0.28f, forwardOffset, 0.0f);
                 if (phaseTicks >= RETURN_TICKS) {
                     phase = Phase.COMPLETE;
                     phaseTicks = 0;
@@ -124,18 +138,9 @@ public final class IntroController {
     private void playWind(MinecraftClient client) {
         if (windSound != null && client.getSoundManager().isPlaying(windSound)) return;
         windSound = new PositionedSoundInstance(
-                FirstAwakeningSounds.FALL_WIND_ID,
-                SoundCategory.MASTER,
-                0.82f,
-                1.0f,
-                SoundInstance.createRandom(),
-                true,
-                0,
-                SoundInstance.AttenuationType.NONE,
-                0.0,
-                0.0,
-                0.0,
-                true
+                FirstAwakeningSounds.FALL_WIND_ID, SoundCategory.MASTER, 0.82f, 1.0f,
+                SoundInstance.createRandom(), true, 0,
+                SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true
         );
         client.getSoundManager().play(windSound);
     }
@@ -164,8 +169,11 @@ public final class IntroController {
         anchorZ = client.player.getZ();
         anchorYaw = client.player.getYaw();
         anchorPitch = client.player.getPitch();
-        steerOffset = 0.0f;
-        steerTarget = 0.0f;
+        landingX = client.player.getX();
+        landingY = client.player.getY();
+        landingZ = client.player.getZ();
+        sideOffset = sideTarget = 0.0f;
+        forwardOffset = forwardTarget = 0.0f;
         fallTicks = 0;
         cameraActive = true;
     }
@@ -175,11 +183,64 @@ public final class IntroController {
         fallTicks = Math.min(CAMERA_FALL_TICKS, fallTicks + 1);
         boolean left = client.options.leftKey.isPressed();
         boolean right = client.options.rightKey.isPressed();
+        boolean forward = client.options.forwardKey.isPressed();
+        boolean back = client.options.backKey.isPressed();
         if (left != right) {
-            steerTarget += left ? -STEER_ACCELERATION : STEER_ACCELERATION;
-            steerTarget = MathHelper.clamp(steerTarget, -MAX_STEER, MAX_STEER);
+            sideTarget += left ? -STEER_ACCELERATION : STEER_ACCELERATION;
+            sideTarget = MathHelper.clamp(sideTarget, -MAX_SIDE_STEER, MAX_SIDE_STEER);
         }
-        steerOffset = MathHelper.lerp(0.16f, steerOffset, steerTarget);
+        if (forward != back) {
+            forwardTarget += forward ? STEER_ACCELERATION : -STEER_ACCELERATION;
+            forwardTarget = MathHelper.clamp(forwardTarget, -MAX_FORWARD_STEER, MAX_FORWARD_STEER);
+        }
+        sideOffset = MathHelper.lerp(STEER_RESPONSE, sideOffset, sideTarget);
+        forwardOffset = MathHelper.lerp(STEER_RESPONSE, forwardOffset, forwardTarget);
+    }
+
+    /** Finds a clear ground position under the steer-selected landing point. */
+    private void resolveAndApplyLanding(MinecraftClient client) {
+        PlayerEntity player = client.player;
+        if (player == null || client.world == null) return;
+
+        double radians = Math.toRadians(anchorYaw);
+        double rightX = Math.cos(radians);
+        double rightZ = Math.sin(radians);
+        double forwardX = -Math.sin(radians);
+        double forwardZ = Math.cos(radians);
+        double desiredX = anchorX + rightX * sideOffset + forwardX * forwardOffset;
+        double desiredZ = anchorZ + rightZ * sideOffset + forwardZ * forwardOffset;
+
+        BlockPos origin = BlockPos.ofFloored(desiredX, landingY, desiredZ);
+        // Prefer the intended spot; if obstructed, search nearby safe columns.
+        for (int radius = 0; radius <= 3; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (radius > 0 && Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int bx = origin.getX() + dx;
+                    int bz = origin.getZ() + dz;
+                    int topY = client.world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+                    double candidateX = desiredX + dx;
+                    double candidateZ = desiredZ + dz;
+                    double candidateY = topY;
+                    Box destination = player.getBoundingBox().offset(
+                            candidateX - player.getX(),
+                            candidateY - player.getY(),
+                            candidateZ - player.getZ()
+                    );
+                    if (!client.world.isSpaceEmpty(player, destination)) continue;
+                    landingX = candidateX;
+                    landingY = candidateY;
+                    landingZ = candidateZ;
+                    player.setPosition(landingX, landingY, landingZ);
+                    player.setVelocity(0.0, 0.0, 0.0);
+                    return;
+                }
+            }
+        }
+        // Never force the player into a solid block if no nearby column is clear.
+        landingX = player.getX();
+        landingY = player.getY();
+        landingZ = player.getZ();
     }
 
     private void advanceAfter(int duration, Phase next) {
@@ -202,8 +263,8 @@ public final class IntroController {
         introConsumedForSession = false;
         cameraActive = false;
         fallTicks = 0;
-        steerOffset = 0.0f;
-        steerTarget = 0.0f;
+        sideOffset = sideTarget = 0.0f;
+        forwardOffset = forwardTarget = 0.0f;
         stopWind(client);
     }
 
@@ -229,65 +290,69 @@ public final class IntroController {
     }
 
     public double getCameraX() {
-        double radians = Math.toRadians(anchorYaw);
-        float landingPush = getLandingPush();
-        return anchorX + Math.cos(radians) * (steerOffset + landingPush);
-    }
-    public double getCameraY(float tickProgress) {
-        float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
-        double y = anchorY + FALL_HEIGHT * (1.0f - progress);
-        if (phase == Phase.LANDING) {
-            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-            y += 0.10 * Math.sin(t * Math.PI) * (1.0 - t);
+        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+            double radians = Math.toRadians(anchorYaw);
+            double cinematicX = landingX - Math.sin(radians) * LANDING_CAMERA_DISTANCE;
+            if (phase == Phase.LANDING) return cinematicX;
+            float t = smooth(phaseTicks / (float) RETURN_TICKS);
+            return MathHelper.lerp(t, cinematicX, landingX);
         }
-        return y;
-    }
-    public double getCameraZ() {
         double radians = Math.toRadians(anchorYaw);
-        float landingPush = getLandingPush();
-        return anchorZ + Math.sin(radians) * (steerOffset + landingPush);
+        return anchorX + Math.cos(radians) * sideOffset - Math.sin(radians) * forwardOffset;
     }
 
-    private float getLandingPush() {
-        if (phase != Phase.LANDING) return 0.0f;
-        float t = smooth(phaseTicks / (float) LANDING_TICKS);
-        return 0.32f * (1.0f - t);
+    public double getCameraY(float tickProgress) {
+        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+            double cinematicY = landingY + 2.0;
+            if (phase == Phase.LANDING) {
+                float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+                return cinematicY + 0.18 * Math.sin(t * Math.PI) * (1.0 - t);
+            }
+            float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
+            return MathHelper.lerp(t, cinematicY, landingY + 1.62);
+        }
+        float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
+        return anchorY + FALL_HEIGHT * (1.0 - progress);
     }
+
+    public double getCameraZ() {
+        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+            double radians = Math.toRadians(anchorYaw);
+            double cinematicZ = landingZ + Math.cos(radians) * LANDING_CAMERA_DISTANCE;
+            if (phase == Phase.LANDING) return cinematicZ;
+            float t = smooth(phaseTicks / (float) RETURN_TICKS);
+            return MathHelper.lerp(t, cinematicZ, landingZ);
+        }
+        double radians = Math.toRadians(anchorYaw);
+        return anchorZ + Math.sin(radians) * sideOffset + Math.cos(radians) * forwardOffset;
+    }
+
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
+        if (phase == Phase.LANDING) return anchorYaw + 180.0f;
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
-            float amount = smooth(phaseTicks / (float) RETURN_TICKS);
-            return lerpAngle(anchorYaw, client.player.getYaw(tickProgress), amount);
+            float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
+            return lerpAngle(anchorYaw + 180.0f, client.player.getYaw(tickProgress), amount);
         }
-        boolean falling = phase == Phase.REVEAL || phase == Phase.EYES_OPEN || phase == Phase.FIRST_BLINK
-                || phase == Phase.BETWEEN_BLINKS || phase == Phase.SECOND_BLINK || phase == Phase.FALLING;
         float time = fallTicks + tickProgress;
-        float drift = falling ? (float) Math.sin(time * 0.065f) * 0.65f : 0.0f;
-        float shake = falling ? (float) Math.sin(time * 0.82f) * FALL_SHAKE : 0.0f;
-        if (phase == Phase.LANDING) {
-            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-            shake = (float) Math.sin((phaseTicks + tickProgress) * 2.4f) * LANDING_SHAKE * (1.0f - smooth(t));
-        }
+        float drift = (float) Math.sin(time * 0.065f) * 0.65f;
+        float shake = (float) Math.sin(time * 0.82f) * FALL_SHAKE;
         return anchorYaw + drift + shake;
     }
+
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING) {
-            float amount = smooth(phaseTicks / (float) LANDING_TICKS);
-            return MathHelper.lerp(amount, 78.0f, anchorPitch);
+            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+            return MathHelper.lerp(smooth(t), 12.0f, 8.0f);
         }
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
-            float amount = smooth(phaseTicks / (float) RETURN_TICKS);
-            return MathHelper.lerp(amount, anchorPitch, client.player.getPitch(tickProgress));
+            float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
+            return MathHelper.lerp(amount, 8.0f, client.player.getPitch(tickProgress));
         }
         float time = fallTicks + tickProgress;
-        float fallSway = (float) Math.sin(time * 0.045f) * 0.35f;
-        float fallShake = (float) Math.cos(time * 0.91f) * FALL_SHAKE * 0.72f;
-        if (phase == Phase.LANDING) {
-            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-            float impact = (float) Math.sin((phaseTicks + tickProgress) * 2.8f) * LANDING_SHAKE * (1.0f - smooth(t));
-            return 78.0f + impact;
-        }
-        return 78.0f + fallSway + fallShake;
+        return 78.0f + (float) Math.sin(time * 0.045f) * 0.35f
+                + (float) Math.cos(time * 0.91f) * FALL_SHAKE * 0.72f;
     }
+
     private static float lerpAngle(float start, float end, float amount) {
         return start + MathHelper.wrapDegrees(end - start) * amount;
     }
