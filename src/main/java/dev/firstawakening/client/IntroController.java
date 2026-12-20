@@ -3,6 +3,8 @@ package dev.firstawakening.client;
 import dev.firstawakening.FirstAwakeningSounds;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.MathHelper;
@@ -33,8 +35,6 @@ public final class IntroController {
     private static final float MAX_STEER = 2.6f;
     private static final float STEER_ACCELERATION = 0.075f;
     private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 18;
-    private static final int WIND_REPEAT_TICKS = 62;
-    private static final int MAX_WIND_PLAYS = 4;
 
     private Phase phase = Phase.IDLE;
     private int phaseTicks;
@@ -43,8 +43,7 @@ public final class IntroController {
     private boolean cameraActive;
     private boolean perspectiveOverridden;
     private boolean windStarted;
-    private int windTicks;
-    private int windPlayCount;
+    private PositionedSoundInstance windSound;
     private ClientWorld lastWorld;
     private double anchorX, anchorY, anchorZ;
     private float anchorYaw, anchorPitch;
@@ -78,20 +77,12 @@ public final class IntroController {
         if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
 
         phaseTicks++;
-        if (windStarted && phase != Phase.LANDING && phase != Phase.RETURN_TO_PLAYER) {
-            windTicks++;
-            if (windTicks >= WIND_REPEAT_TICKS && windPlayCount < MAX_WIND_PLAYS) {
-                playWind(client);
-            }
-        }
 
         switch (phase) {
             case DARKEN -> advanceAfter(DARKEN_TICKS, Phase.LOADING);
             case LOADING -> {
                 if (!windStarted && phaseTicks >= WIND_START_LOADING_TICK) {
                     windStarted = true;
-                    windTicks = 0;
-                    windPlayCount = 0;
                     playWind(client);
                 }
                 advanceAfter(LOADING_TICKS, Phase.REVEAL);
@@ -107,6 +98,7 @@ public final class IntroController {
             case SECOND_BLINK -> { updateFall(client); advanceAfter(BLINK_TICKS, Phase.FALLING); }
             case FALLING -> { updateFall(client); advanceAfter(FALLING_TICKS, Phase.LANDING); }
             case LANDING -> {
+                stopWind(client);
                 steerTarget = 0.0f;
                 steerOffset = MathHelper.lerp(0.22f, steerOffset, 0.0f);
                 advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
@@ -119,6 +111,7 @@ public final class IntroController {
                     cameraActive = false;
                     SeenWorldStore.markSeen(client);
                     restorePerspective(client);
+                    stopWind(client);
                     windStarted = false;
                 }
             }
@@ -127,9 +120,30 @@ public final class IntroController {
     }
 
     private void playWind(MinecraftClient client) {
-        client.getSoundManager().play(PositionedSoundInstance.master(FirstAwakeningSounds.FALL_WIND, 1.0f));
-        windTicks = 0;
-        windPlayCount++;
+        if (windSound != null && client.getSoundManager().isPlaying(windSound)) return;
+        windSound = new PositionedSoundInstance(
+                FirstAwakeningSounds.FALL_WIND_ID,
+                SoundCategory.MASTER,
+                0.82f,
+                1.0f,
+                SoundInstance.createRandom(),
+                true,
+                0,
+                SoundInstance.AttenuationType.NONE,
+                0.0,
+                0.0,
+                0.0,
+                true
+        );
+        client.getSoundManager().play(windSound);
+    }
+
+    private void stopWind(MinecraftClient client) {
+        if (windSound != null) {
+            client.getSoundManager().stop(windSound);
+            windSound = null;
+        }
+        windStarted = false;
     }
 
     private void beginIntro(MinecraftClient client) {
@@ -188,9 +202,7 @@ public final class IntroController {
         fallTicks = 0;
         steerOffset = 0.0f;
         steerTarget = 0.0f;
-        windStarted = false;
-        windTicks = 0;
-        windPlayCount = 0;
+        stopWind(client);
     }
 
     public boolean isMovementLocked() { return phase != Phase.IDLE && phase != Phase.COMPLETE; }
