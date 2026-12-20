@@ -36,7 +36,7 @@ public abstract class CameraMixin {
         if (client.player == null) return;
 
         if (intro.isCameraActive()) {
-            this.setPos(intro.getCameraX(), intro.getCameraY(tickProgress), intro.getCameraZ());
+            this.setPos(intro.getCameraX(tickProgress), intro.getCameraY(tickProgress), intro.getCameraZ(tickProgress));
             this.setRotation(
                     intro.getCameraYaw(client, tickProgress),
                     intro.getCameraPitch(client, tickProgress)
