@@ -37,13 +37,13 @@ public abstract class CameraMixin {
     ) {
         MinecraftClient client = MinecraftClient.getInstance();
         IntroController intro = IntroController.getInstance();
-        if (client.player == null) return;
+        if (client.player == null || focusedEntity == null) return;
 
         if (intro.isCameraActive()) {
             Vec3d start = focusedEntity.getCameraPosVec(tickProgress);
             Vec3d desired = new Vec3d(
                     intro.getCameraX(tickProgress),
-                    intro.getCameraY(tickProgress),
+                    intro.getCameraY(client, tickProgress),
                     intro.getCameraZ(tickProgress)
             );
             var hit = area.raycast(new RaycastContext(
