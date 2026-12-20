@@ -383,8 +383,7 @@ public final class IntroController {
         introConsumedForSession = false;
         cameraActive = false;
         fallTicks = 0;
-        sideOffset = sideTarget = 0.0f;
-        forwardOffset = forwardTarget = 0.0f;
+        steering.reset();
         stopWind(client);
     }
 
