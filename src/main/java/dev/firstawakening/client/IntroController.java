@@ -57,6 +57,7 @@ public final class IntroController {
     private int fallTicks;
     private int skipHoldTicks;
     private float lastHealth;
+    private float lastAbsorption;
     private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
     private IntroController() {}
@@ -92,11 +93,13 @@ public final class IntroController {
                 || client.player.isSpectator() || client.player.getAbilities().creativeMode
                 || client.player.getAbilities().flying
                 || client.player.isTouchingWater() || client.player.isInLava() || client.player.isOnFire()
-                || client.player.getHealth() < lastHealth) {
+                || client.player.getHealth() < lastHealth
+                || client.player.getAbsorptionAmount() < lastAbsorption) {
             abortIntro(client);
             return;
         }
         lastHealth = client.player.getHealth();
+        lastAbsorption = client.player.getAbsorptionAmount();
         // The intro is a camera sequence, not a physics simulation. Keep the local
         // player stationary and clear accumulated fall damage while it runs.
         client.player.setVelocity(0.0, 0.0, 0.0);
@@ -182,6 +185,7 @@ public final class IntroController {
         introConsumedForSession = true;
         previousPerspective = client.options.getPerspective();
         lastHealth = client.player != null ? client.player.getHealth() : 20.0f;
+        lastAbsorption = client.player != null ? client.player.getAbsorptionAmount() : 0.0f;
         skipHoldTicks = 0;
         client.options.setPerspective(Perspective.FIRST_PERSON);
         perspectiveOverridden = true;
@@ -356,7 +360,7 @@ public final class IntroController {
         skipHoldTicks = 0;
         steering.reset();
         if (client.player != null) {
-            client.player.setVelocity(0.0, 0.0, 0.0);
+            // Preserve knockback or other legitimate motion when aborting due to damage.
             client.player.fallDistance = 0.0f;
         }
     }
