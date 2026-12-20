@@ -28,7 +28,8 @@ public final class IntroOverlay {
         MinecraftClient client = MinecraftClient.getInstance();
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
-        float alpha = controller.getOverlayAlpha();
+        float tickProgress = tickCounter.getTickProgress(false);
+        float alpha = controller.getOverlayAlpha(tickProgress);
 
         if (alpha > 0.001f) {
             int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 255.0f)));
@@ -36,7 +37,7 @@ public final class IntroOverlay {
         }
 
         if (phase == IntroController.Phase.LOADING) {
-            renderLoader(context, client, controller, width, height);
+            renderLoader(context, client, controller, width, height, tickProgress);
         } else if (isCinematicPhase(phase)) {
             context.drawCenteredTextWithShadow(
                     client.textRenderer,
@@ -56,11 +57,12 @@ public final class IntroOverlay {
             MinecraftClient client,
             IntroController controller,
             int width,
-            int height
+            int height,
+            float tickProgress
     ) {
         int centerX = width / 2;
         int centerY = height / 2 - 8;
-        int ticks = controller.getPhaseTicks();
+        float ticks = controller.getPhaseTicks() + tickProgress;
         int iconSize = Math.min(58, Math.max(38, height / 11));
 
         // Matrix3x2fStack uses 2D matrix operations (pushMatrix/popMatrix and radians).
@@ -96,7 +98,7 @@ public final class IntroOverlay {
         int left = centerX - barWidth / 2;
         int top = centerY + 48;
         context.fill(left, top, left + barWidth, top + 3, 0xFF292B30);
-        int progressWidth = Math.round(barWidth * controller.getLoadingProgress());
+        int progressWidth = Math.round(barWidth * controller.getLoadingProgress(tickProgress));
         if (progressWidth > 0) context.fill(left, top, left + progressWidth, top + 3, 0xFFEDEFF2);
 
         int percentage = Math.round(controller.getLoadingProgress() * 100.0f);
