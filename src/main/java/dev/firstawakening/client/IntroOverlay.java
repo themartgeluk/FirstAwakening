@@ -101,7 +101,7 @@ public final class IntroOverlay {
         int progressWidth = Math.round(barWidth * controller.getLoadingProgress(tickProgress));
         if (progressWidth > 0) context.fill(left, top, left + progressWidth, top + 3, 0xFFEDEFF2);
 
-        int percentage = Math.round(controller.getLoadingProgress() * 100.0f);
+        int percentage = Math.round(controller.getLoadingProgress(tickProgress) * 100.0f);
         context.drawCenteredTextWithShadow(
                 client.textRenderer, Text.literal(percentage + "%"),
                 centerX, top + 12, 0xFF777C86
