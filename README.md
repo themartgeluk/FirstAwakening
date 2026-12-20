@@ -10,9 +10,9 @@ A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabr
 - Camera movement begins underneath the fade/reveal, avoiding a stationary reveal followed by a sudden camera jump.
 - Two full eye-blink transitions during the sky-fall sequence.
 - Continuous falling-wind SFX starts exactly three seconds before the eyes-open reveal and stops at landing or cancellation.
-- Four-direction steering during the fall: A/D moves left/right and W/S moves forward/backward, with smooth acceleration and bounded travel.
-- The selected steering offset determines the intended landing column. The client checks nearby ground columns and player-sized collision space before applying a landing position; if no clear nearby column is found, it keeps the current position rather than forcing the player into a block.
-- A hard cut to a detached landing camera briefly shows the player's own skin, then smoothly swipes back to the player's first-person view.
+- Four-direction steering during the fall: A/D moves left/right and W/S moves forward/backward, with smooth acceleration, gradual release/deceleration, and bounded travel.
+- The selected steering offset determines the intended landing column. The client checks nearby ground columns, rejects liquids and surfaces without a collision shape, and verifies player-sized collision space before applying a landing position; if no clear nearby column is found, it keeps the current position rather than forcing the player into a block.
+- A hard cut to a detached landing camera briefly shows the player's own skin, then smoothly swipes back to the player's first-person view, hiding the player model as the camera reaches the eye position.
 - Separate, restrained first-person camera shake during ordinary gameplay falls, scaled by fall distance and downward speed.
 - Ordinary movement input is suppressed while the sequence plays, while the four cinematic steering keys remain readable by the intro controller.
 - The controller waits for the local player object before starting, including on slower joins.
