@@ -25,7 +25,7 @@ public final class IntroController {
 
     private static final IntroController INSTANCE = new IntroController();
     private static final int DARKEN_TICKS = 24;
-    private static final int LOADING_TICKS = 64;
+    private static final int LOADING_TICKS = 40;
     private static final int REVEAL_TICKS = 20;
     private static final int EYES_OPEN_TICKS = 24;
     private static final int BLINK_TICKS = 6;
@@ -39,7 +39,7 @@ public final class IntroController {
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
     private static final double FALL_HEIGHT = 120.0;
-    private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 40;
+    private static final int WIND_START_LOADING_TICK = 1;
     private static final double LANDING_CAMERA_DISTANCE = 3.4;
 
     private Phase phase = Phase.IDLE;
@@ -439,7 +439,7 @@ public final class IntroController {
     }
 
     public double getCameraY(MinecraftClient client, float tickProgress) {
-        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+        if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double cinematicY = landingY + 2.0;
             if (phase == Phase.LANDING_EMPTY) return cinematicY;
             if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) {
@@ -455,7 +455,7 @@ public final class IntroController {
     }
 
     public double getCameraZ(float tickProgress) {
-        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+        if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double radians = Math.toRadians(anchorYaw);
             double cinematicZ = landingZ + Math.cos(radians) * LANDING_CAMERA_DISTANCE;
             if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) return cinematicZ;
@@ -469,7 +469,8 @@ public final class IntroController {
     }
 
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
-        if (phase == Phase.LANDING) {
+        if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) {
+            if (phase == Phase.LANDING_EMPTY) return anchorYaw + 180.0f;
             float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
             return anchorYaw + 180.0f
                     + (float) Math.sin((phaseTicks + tickProgress) * 1.7f) * impact * 0.16f;
