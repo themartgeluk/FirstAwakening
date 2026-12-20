@@ -86,6 +86,10 @@ public final class IntroOverlay {
         matrices.popMatrix();
 
         context.drawCenteredTextWithShadow(
+                client.textRenderer, Text.literal("Hold SPACE to skip"),
+                centerX, topSafeY(height), 0xFFB8BBC2
+        );
+        context.drawCenteredTextWithShadow(
                 client.textRenderer, Text.literal("FIRST AWAKENING"),
                 centerX, centerY + 1, 0xFFF4F4F4
         );
@@ -107,6 +111,8 @@ public final class IntroOverlay {
                 centerX, top + 12, 0xFF777C86
         );
     }
+
+    private static int topSafeY(int height) { return height - Math.max(28, height / 14); }
 
     private static boolean isCinematicPhase(IntroController.Phase phase) {
         return phase == IntroController.Phase.EYES_OPEN
