@@ -7,11 +7,15 @@ import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Heightmap;
+
+import java.util.UUID;
 
 /** Coordinates the one-shot cinematic, including its steerable landing target. */
 public final class IntroController {
@@ -251,6 +255,7 @@ public final class IntroController {
                     player.setVelocity(0.0, 0.0, 0.0);
                     player.setOnGround(true);
                     player.fallDistance = 0.0;
+                    syncIntegratedServerLanding(client, player);
                     return;
                 }
             }
@@ -259,6 +264,42 @@ public final class IntroController {
         landingX = player.getX();
         landingY = player.getY();
         landingZ = player.getZ();
+    }
+
+    /**
+     * In singleplayer, update the integrated server's player too. A client-only
+     * position change is not authoritative, even though the client predicts it.
+     */
+    private void syncIntegratedServerLanding(MinecraftClient client, PlayerEntity player) {
+        IntegratedServer server = client.getServer();
+        if (server == null) return;
+
+        UUID playerId = player.getUuid();
+        double targetX = landingX;
+        double targetY = landingY;
+        double targetZ = landingZ;
+        server.execute(() -> {
+            ServerPlayerEntity serverPlayer = server.getPlayerManager().getPlayer(playerId);
+            if (serverPlayer == null) return;
+
+            var world = serverPlayer.getWorld();
+            BlockPos feetPos = BlockPos.ofFloored(targetX, targetY, targetZ);
+            BlockPos floorPos = feetPos.down();
+            if (!world.getFluidState(feetPos).isEmpty()) return;
+            if (world.getBlockState(floorPos).getCollisionShape(world, floorPos).isEmpty()) return;
+
+            Box destination = serverPlayer.getBoundingBox().offset(
+                    targetX - serverPlayer.getX(),
+                    targetY - serverPlayer.getY(),
+                    targetZ - serverPlayer.getZ()
+            );
+            if (!world.isSpaceEmpty(serverPlayer, destination)) return;
+
+            serverPlayer.requestTeleport(targetX, targetY, targetZ);
+            serverPlayer.setVelocity(0.0, 0.0, 0.0);
+            serverPlayer.setOnGround(true);
+            serverPlayer.fallDistance = 0.0;
+        });
     }
 
     private void advanceAfter(int duration, Phase next) {
