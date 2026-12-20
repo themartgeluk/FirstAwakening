@@ -1,6 +1,7 @@
 package dev.firstawakening.client;
 
 import dev.firstawakening.FirstAwakeningSounds;
+import dev.firstawakening.FallWindSoundInstance;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
