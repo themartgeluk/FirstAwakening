@@ -65,6 +65,7 @@ public final class IntroController {
     public void tick(MinecraftClient client) {
         ClientWorld currentWorld = client.world;
         if (currentWorld == null) {
+            if (phase != Phase.IDLE && phase != Phase.COMPLETE) abortIntro(client);
             worldWasPresent = false;
             lastWorld = null;
             if (client.getNetworkHandler() == null) resetTransientState(client);
@@ -78,7 +79,7 @@ public final class IntroController {
             worldWasPresent = true;
             lastWorld = currentWorld;
         }
-        if (!introConsumedForSession && client.player != null) {
+        if (!introConsumedForSession && client.player != null && client.player.isOnGround()) {
             if (!IntroConfig.introEnabled() || SeenWorldStore.hasSeen(client)) {
                 introConsumedForSession = true;
                 phase = Phase.COMPLETE;
@@ -248,6 +249,7 @@ public final class IntroController {
                     if (isHazardousLandingBlock(client.world.getBlockState(floorPos))
                             || isHazardousLandingBlock(client.world.getBlockState(feetPos))
                             || isHazardousLandingBlock(client.world.getBlockState(headPos))) continue;
+                    var floorState = client.world.getBlockState(floorPos);
                     if (floorState.getCollisionShape(client.world, floorPos).isEmpty()) continue;
                     Box destination = player.getBoundingBox().offset(
                             candidateX - player.getX(),
@@ -352,7 +354,6 @@ public final class IntroController {
         fallTicks = 0;
         skipHoldTicks = 0;
         steering.reset();
-        skipHoldTicks = 0;
         if (client.player != null) {
             client.player.setVelocity(0.0, 0.0, 0.0);
             client.player.fallDistance = 0.0f;
