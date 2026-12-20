@@ -25,7 +25,8 @@ public final class IntroController {
     private static final int BETWEEN_BLINKS_TICKS = 22;
     private static final int FALLING_TICKS = 110;
     private static final int CAMERA_FALL_TICKS =
-            EYES_OPEN_TICKS + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
+            REVEAL_TICKS + EYES_OPEN_TICKS + BLINK_TICKS
+                    + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_TICKS = 12;
     private static final int RETURN_TICKS = 24;
     private static final double FALL_HEIGHT = 72.0;
@@ -37,6 +38,7 @@ public final class IntroController {
     private boolean worldWasPresent;
     private boolean introConsumedForSession;
     private boolean cameraActive;
+    private boolean perspectiveOverridden;
     private ClientWorld lastWorld;
     private double anchorX;
     private double anchorY;
@@ -59,36 +61,36 @@ public final class IntroController {
         if (currentWorld == null) {
             worldWasPresent = false;
             lastWorld = null;
-            if (client.getNetworkHandler() == null) {
-                resetTransientState(client);
-            }
+            if (client.getNetworkHandler() == null) resetTransientState(client);
             return;
         }
 
         if (!worldWasPresent || currentWorld != lastWorld) {
             worldWasPresent = true;
             lastWorld = currentWorld;
-            if (!introConsumedForSession) {
-                if (SeenWorldStore.hasSeen(client)) {
-                    introConsumedForSession = true;
-                    phase = Phase.COMPLETE;
-                } else if (client.player != null) {
-                    beginIntro(client);
-                }
+        }
+
+        // Wait for the player object as well as the world. On some joins the
+        // world becomes available one or more ticks before the local player.
+        if (!introConsumedForSession && client.player != null) {
+            if (SeenWorldStore.hasSeen(client)) {
+                introConsumedForSession = true;
+                phase = Phase.COMPLETE;
+            } else {
+                beginIntro(client);
             }
         }
 
-        if (phase == Phase.IDLE || phase == Phase.COMPLETE) {
-            return;
-        }
+        if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
 
         phaseTicks++;
         switch (phase) {
             case DARKEN -> advanceAfter(DARKEN_TICKS, Phase.LOADING);
             case LOADING -> advanceAfter(LOADING_TICKS, Phase.REVEAL);
             case REVEAL -> {
+                if (phaseTicks == 1) beginFall(client);
+                updateFall(client);
                 if (phaseTicks >= REVEAL_TICKS) {
-                    beginFall(client);
                     phase = Phase.EYES_OPEN;
                     phaseTicks = 0;
                 }
@@ -128,8 +130,7 @@ public final class IntroController {
                     restorePerspective(client);
                 }
             }
-            default -> {
-            }
+            default -> { }
         }
     }
 
@@ -137,17 +138,13 @@ public final class IntroController {
         introConsumedForSession = true;
         previousPerspective = client.options.getPerspective();
         client.options.setPerspective(Perspective.FIRST_PERSON);
+        perspectiveOverridden = true;
         phase = Phase.DARKEN;
         phaseTicks = 0;
     }
 
     private void beginFall(MinecraftClient client) {
-        if (client.player == null) {
-            phase = Phase.FALLING;
-            fallTicks = CAMERA_FALL_TICKS;
-            cameraActive = false;
-            return;
-        }
+        if (client.player == null) return;
 
         anchorX = client.player.getX();
         anchorY = client.player.getEyeY();
@@ -161,9 +158,7 @@ public final class IntroController {
     }
 
     private void updateFall(MinecraftClient client) {
-        if (!cameraActive) {
-            return;
-        }
+        if (!cameraActive) return;
 
         fallTicks = Math.min(CAMERA_FALL_TICKS, fallTicks + 1);
         boolean left = client.options.leftKey.isPressed();
@@ -183,8 +178,9 @@ public final class IntroController {
     }
 
     private void restorePerspective(MinecraftClient client) {
-        if (client.options != null) {
+        if (perspectiveOverridden && client.options != null) {
             client.options.setPerspective(previousPerspective);
+            perspectiveOverridden = false;
         }
     }
 
@@ -209,13 +205,8 @@ public final class IntroController {
         return cameraActive && phase != Phase.IDLE && phase != Phase.COMPLETE;
     }
 
-    public Phase getPhase() {
-        return phase;
-    }
-
-    public int getPhaseTicks() {
-        return phaseTicks;
-    }
+    public Phase getPhase() { return phase; }
+    public int getPhaseTicks() { return phaseTicks; }
 
     public float getOverlayAlpha() {
         return switch (phase) {
@@ -229,9 +220,7 @@ public final class IntroController {
     }
 
     public float getLoadingProgress() {
-        if (phase != Phase.LOADING) {
-            return 0.0f;
-        }
+        if (phase != Phase.LOADING) return 0.0f;
         return Math.min(1.0f, phaseTicks / (float) LOADING_TICKS);
     }
 
@@ -256,9 +245,9 @@ public final class IntroController {
             float amount = smooth(phaseTicks / (float) RETURN_TICKS);
             return lerpAngle(anchorYaw, client.player.getYaw(tickProgress), amount);
         }
-        float drift = (phase == Phase.EYES_OPEN || phase == Phase.FIRST_BLINK
-                || phase == Phase.BETWEEN_BLINKS || phase == Phase.SECOND_BLINK
-                || phase == Phase.FALLING)
+        float drift = (phase == Phase.REVEAL || phase == Phase.EYES_OPEN
+                || phase == Phase.FIRST_BLINK || phase == Phase.BETWEEN_BLINKS
+                || phase == Phase.SECOND_BLINK || phase == Phase.FALLING)
                 ? (float) Math.sin((fallTicks + tickProgress) * 0.065f) * 0.65f : 0.0f;
         return anchorYaw + drift;
     }
