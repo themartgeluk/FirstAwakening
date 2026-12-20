@@ -336,7 +336,8 @@ public final class IntroController {
                 || state.isOf(net.minecraft.block.Blocks.SWEET_BERRY_BUSH)
                 || state.isOf(net.minecraft.block.Blocks.WITHER_ROSE)
                 || state.isOf(net.minecraft.block.Blocks.FIRE)
-                || state.isOf(net.minecraft.block.Blocks.SOUL_FIRE);
+                || state.isOf(net.minecraft.block.Blocks.SOUL_FIRE)
+                || state.isOf(net.minecraft.block.Blocks.POINTED_DRIPSTONE);
     }
 
     private void advanceAfter(int duration, Phase next) {
