@@ -467,6 +467,7 @@ public final class IntroController {
             return MathHelper.lerp(amount, 8.0f, client.player.getPitch(tickProgress));
         }
         float time = fallTicks + tickProgress;
+        if (!IntroConfig.fallShakeEnabled()) return 78.0f;
         return 78.0f + (float) Math.sin(time * 0.045f) * 0.35f
                 + (float) Math.cos(time * 0.91f) * FALL_SHAKE * 0.72f;
     }
