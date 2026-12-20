@@ -17,6 +17,22 @@ A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabr
 - Ordinary movement input is suppressed while the sequence plays, while the four cinematic steering keys remain readable by the intro controller.
 - The controller waits for the local player object before starting, including on slower joins.
 
+## Client settings
+
+The mod creates `config/firstawakening.properties` on first launch:
+
+```properties
+intro.enabled=true
+fallShake.enabled=true
+wind.volume=0.82
+```
+
+- Set `intro.enabled=false` to disable the first-entry sequence.
+- Set `fallShake.enabled=false` to disable cinematic and gameplay fall shake.
+- Set `wind.volume` to a value from `0.0` (silent) to `1.0` (full mod volume).
+- Restart Minecraft after editing the file; settings are loaded at client startup.
+- Hold Space for 0.5 seconds to skip the intro. WASD steers during the falling portion.
+
 ## Important limitations
 
 - The interstitial is rendered after the client world is attached. It does **not** replace Minecraft's true world-loading screen.
@@ -24,15 +40,17 @@ A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabr
 - In singleplayer, the selected landing is also synchronized to the integrated server and checked again there before the server moves the player. On remote multiplayer servers, the mod is still client-side only: the client sends its normal movement update, but the server remains authoritative and may correct or reject the landing adjustment. A server-side companion would be needed for guaranteed authoritative landing on remote servers.
 - In-game testing is still required, especially with other client mods and multiplayer servers.
 
-The local history file is stored at `config/firstawakening/seen-worlds.txt`. It contains stable IDs, not readable world names or server addresses.
+World history is stored at `config/firstawakening/seen-worlds.txt` as salted identifiers. A random salt is stored in `config/firstawakening/history.salt`; local saves receive a small `firstawakening-world-id.txt` marker so their identity survives folder moves. Server aliases (for example, an IP and a hostname for the same server) are still treated as separate entries.
 
 ## Build
 
-Requires JDK 21 and Gradle:
+Requires JDK 21 and Gradle 9.2.1 or newer. The build uses a pinned Fabric Loom release and CI runs both unit tests and the mod build:
 
 ```sh
-gradle build
+gradle test build
 ```
+
+A checked-in Gradle Wrapper is still to be added; until then, install Gradle 9.2.1+ locally.
 
 The distributable JAR is written to `build/libs/`.
 
