@@ -91,7 +91,7 @@ public final class IntroController {
         if (client.player == null || !client.player.isAlive() || client.player.hasVehicle()
                 || client.player.isSpectator() || client.player.getAbilities().creativeMode
                 || client.player.getAbilities().flying
-                || client.player.isTouchingWater() || client.player.isInLava()
+                || client.player.isTouchingWater() || client.player.isInLava() || client.player.isOnFire()
                 || client.player.getHealth() < lastHealth) {
             abortIntro(client);
             return;
@@ -459,7 +459,7 @@ public final class IntroController {
         if (phase == Phase.LANDING) {
             float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
             return anchorYaw + 180.0f
-                    + (float) Math.sin(phaseTicks * 1.7f) * impact * 0.16f;
+                    + (float) Math.sin((phaseTicks + tickProgress) * 1.7f) * impact * 0.16f;
         }
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
             float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
