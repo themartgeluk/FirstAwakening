@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/cinematic-intro
+      - fix/cinematic-safety-polish
   pull_request:
     branches:
       - main
