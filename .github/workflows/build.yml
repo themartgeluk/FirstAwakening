@@ -29,14 +29,12 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.2.1"
 
       - name: Test and build mod (retry transient repository errors)
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if gradle --no-daemon clean test build --max-workers=2; then
+            if ./gradlew --no-daemon clean test build --max-workers=2; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
