@@ -282,7 +282,7 @@ public final class IntroController {
             ServerPlayerEntity serverPlayer = server.getPlayerManager().getPlayer(playerId);
             if (serverPlayer == null) return;
 
-            var world = serverPlayer.getWorld();
+            var world = serverPlayer.getServerWorld();
             BlockPos feetPos = BlockPos.ofFloored(targetX, targetY, targetZ);
             BlockPos floorPos = feetPos.down();
             if (!world.getFluidState(feetPos).isEmpty()) return;
