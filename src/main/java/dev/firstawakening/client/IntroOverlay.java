@@ -3,11 +3,10 @@ package dev.firstawakening.client;
 import dev.firstawakening.FirstAwakeningClient;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderPipelines;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
 
 /** Draws the custom interstitial, cinematic letterbox, fades, and blinks. */
 public final class IntroOverlay {
@@ -24,9 +23,7 @@ public final class IntroOverlay {
     private static void render(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
         IntroController controller = IntroController.getInstance();
         IntroController.Phase phase = controller.getPhase();
-        if (phase == IntroController.Phase.IDLE || phase == IntroController.Phase.COMPLETE) {
-            return;
-        }
+        if (phase == IntroController.Phase.IDLE || phase == IntroController.Phase.COMPLETE) return;
 
         MinecraftClient client = MinecraftClient.getInstance();
         int width = context.getScaledWindowWidth();
@@ -57,13 +54,14 @@ public final class IntroOverlay {
         int centerX = width / 2;
         int centerY = height / 2 - 8;
         int ticks = controller.getPhaseTicks();
-
-        // The supplied grass-block artwork is the loader's rotating emblem.
         int iconSize = Math.min(58, Math.max(38, height / 11));
-        context.getMatrices().push();
-        context.getMatrices().translate(centerX, centerY - 43, 0.0f);
-        context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(ticks * 2.4f));
-        context.getMatrices().translate(-iconSize / 2.0f, -iconSize / 2.0f, 0.0f);
+
+        // Matrix3x2fStack uses 2D matrix operations (pushMatrix/popMatrix and radians).
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(centerX, centerY - 43);
+        matrices.rotate((float) Math.toRadians(ticks * 2.4));
+        matrices.translate(-iconSize / 2.0f, -iconSize / 2.0f);
         context.drawTexture(
                 RenderPipelines.GUI_TEXTURED,
                 SPINNER_TEXTURE,
@@ -76,21 +74,15 @@ public final class IntroOverlay {
                 128,
                 128
         );
-        context.getMatrices().pop();
+        matrices.popMatrix();
 
         context.drawCenteredTextWithShadow(
-                client.textRenderer,
-                Text.literal("FIRST AWAKENING"),
-                centerX,
-                centerY + 1,
-                0xFFF4F4F4
+                client.textRenderer, Text.literal("FIRST AWAKENING"),
+                centerX, centerY + 1, 0xFFF4F4F4
         );
         context.drawCenteredTextWithShadow(
-                client.textRenderer,
-                Text.literal("Preparing your world"),
-                centerX,
-                centerY + 22,
-                0xFF9A9DA5
+                client.textRenderer, Text.literal("Preparing your world"),
+                centerX, centerY + 22, 0xFF9A9DA5
         );
 
         int barWidth = Math.min(220, Math.max(112, width / 3));
@@ -98,17 +90,12 @@ public final class IntroOverlay {
         int top = centerY + 48;
         context.fill(left, top, left + barWidth, top + 3, 0xFF292B30);
         int progressWidth = Math.round(barWidth * controller.getLoadingProgress());
-        if (progressWidth > 0) {
-            context.fill(left, top, left + progressWidth, top + 3, 0xFFEDEFF2);
-        }
+        if (progressWidth > 0) context.fill(left, top, left + progressWidth, top + 3, 0xFFEDEFF2);
 
         int percentage = Math.round(controller.getLoadingProgress() * 100.0f);
         context.drawCenteredTextWithShadow(
-                client.textRenderer,
-                Text.literal(percentage + "%"),
-                centerX,
-                top + 12,
-                0xFF777C86
+                client.textRenderer, Text.literal(percentage + "%"),
+                centerX, top + 12, 0xFF777C86
         );
     }
 
