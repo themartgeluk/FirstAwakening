@@ -23,7 +23,8 @@ import java.util.UUID;
 
 /**
  * Persists completed intros without writing readable server addresses or local save paths.
- * A per-install random salt prevents the stored server identifiers from being dictionary-tested.
+ * A per-install random salt makes casual matching harder; this is not encryption against someone
+ * who can read both the history file and its local salt file.
  */
 final class SeenWorldStore {
     private static final Path DIRECTORY = FabricLoader.getInstance().getConfigDir().resolve("firstawakening");
