@@ -54,7 +54,7 @@ final class SeenWorldStore {
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, id + System.lineSeparator(), StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE);
         } catch (IOException exception) {
             FirstAwakeningClient.LOGGER.warn("Could not save First Awakening world history.", exception);
         }
@@ -87,7 +87,7 @@ final class SeenWorldStore {
             }
             String value = UUID.randomUUID().toString();
             Files.writeString(idFile, value, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
             return value;
         } catch (IOException exception) {
             FirstAwakeningClient.LOGGER.warn("Could not store the local world identity; using its folder path.", exception);
