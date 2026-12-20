@@ -249,6 +249,8 @@ public final class IntroController {
                     landingZ = candidateZ;
                     player.setPosition(landingX, landingY, landingZ);
                     player.setVelocity(0.0, 0.0, 0.0);
+                    player.setOnGround(true);
+                    player.fallDistance = 0.0;
                     return;
                 }
             }
@@ -344,7 +346,11 @@ public final class IntroController {
     }
 
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
-        if (phase == Phase.LANDING) return anchorYaw + 180.0f;
+        if (phase == Phase.LANDING) {
+            float impact = (1.0f - smooth(phaseTicks / 6.0f)) * LANDING_SHAKE;
+            return anchorYaw + 180.0f
+                    + (float) Math.sin(phaseTicks * 1.7f) * impact * 0.16f;
+        }
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
             float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             return lerpAngle(anchorYaw + 180.0f, client.player.getYaw(tickProgress), amount);
@@ -358,7 +364,9 @@ public final class IntroController {
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING) {
             float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-            return MathHelper.lerp(smooth(t), 12.0f, 8.0f);
+            float impact = (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE;
+            float settle = (float) Math.cos((phaseTicks + tickProgress) * 1.55f) * impact * 0.55f;
+            return MathHelper.lerp(smooth(t), 12.0f, 8.0f) + settle;
         }
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
             float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
