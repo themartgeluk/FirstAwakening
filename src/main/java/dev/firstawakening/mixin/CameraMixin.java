@@ -47,7 +47,7 @@ public abstract class CameraMixin {
         // A separate, restrained first-person shake for ordinary gameplay falls.
         if (client.options.getPerspective() != Perspective.FIRST_PERSON) return;
         double downwardSpeed = -client.player.getVelocity().y;
-        float distance = client.player.fallDistance;
+        float distance = (float) client.player.fallDistance;
         if (distance < 2.0f || downwardSpeed < 0.12) return;
 
         float intensity = MathHelper.clamp((distance - 2.0f) / 14.0f, 0.0f, 1.0f)
