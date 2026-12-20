@@ -38,6 +38,13 @@ public final class IntroOverlay {
         if (phase == IntroController.Phase.LOADING) {
             renderLoader(context, client, controller, width, height);
         } else if (isCinematicPhase(phase)) {
+            context.drawCenteredTextWithShadow(
+                    client.textRenderer,
+                    Text.literal(controller.getSkipProgress() > 0.0f
+                            ? "Hold SPACE to skip  " + Math.round(controller.getSkipProgress() * 100) + "%"
+                            : "Hold SPACE to skip  •  WASD to steer"),
+                    width / 2, height - Math.max(34, height / 12), 0xBFFFFFFF
+            );
             int barHeight = Math.max(8, Math.round(height * 0.065f));
             context.fill(0, 0, width, barHeight, 0xC9000000);
             context.fill(0, height - barHeight, width, height, 0xC9000000);
