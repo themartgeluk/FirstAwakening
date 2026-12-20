@@ -31,6 +31,8 @@ public final class IntroController {
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_TICKS = 12;
     private static final int RETURN_TICKS = 24;
+    private static final float FALL_SHAKE = 0.42f;
+    private static final float LANDING_SHAKE = 1.35f;
     private static final double FALL_HEIGHT = 72.0;
     private static final float MAX_STEER = 2.6f;
     private static final float STEER_ACCELERATION = 0.075f;
@@ -228,25 +230,44 @@ public final class IntroController {
 
     public double getCameraX() {
         double radians = Math.toRadians(anchorYaw);
-        return anchorX + Math.cos(radians) * steerOffset;
+        float landingPush = getLandingPush();
+        return anchorX + Math.cos(radians) * (steerOffset + landingPush);
     }
     public double getCameraY(float tickProgress) {
         float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
-        return anchorY + FALL_HEIGHT * (1.0f - progress);
+        double y = anchorY + FALL_HEIGHT * (1.0f - progress);
+        if (phase == Phase.LANDING) {
+            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+            y += 0.10 * Math.sin(t * Math.PI) * (1.0 - t);
+        }
+        return y;
     }
     public double getCameraZ() {
         double radians = Math.toRadians(anchorYaw);
-        return anchorZ + Math.sin(radians) * steerOffset;
+        float landingPush = getLandingPush();
+        return anchorZ + Math.sin(radians) * (steerOffset + landingPush);
+    }
+
+    private float getLandingPush() {
+        if (phase != Phase.LANDING) return 0.0f;
+        float t = smooth(phaseTicks / (float) LANDING_TICKS);
+        return 0.32f * (1.0f - t);
     }
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
             float amount = smooth(phaseTicks / (float) RETURN_TICKS);
             return lerpAngle(anchorYaw, client.player.getYaw(tickProgress), amount);
         }
-        float drift = (phase == Phase.REVEAL || phase == Phase.EYES_OPEN || phase == Phase.FIRST_BLINK
-                || phase == Phase.BETWEEN_BLINKS || phase == Phase.SECOND_BLINK || phase == Phase.FALLING)
-                ? (float) Math.sin((fallTicks + tickProgress) * 0.065f) * 0.65f : 0.0f;
-        return anchorYaw + drift;
+        boolean falling = phase == Phase.REVEAL || phase == Phase.EYES_OPEN || phase == Phase.FIRST_BLINK
+                || phase == Phase.BETWEEN_BLINKS || phase == Phase.SECOND_BLINK || phase == Phase.FALLING;
+        float time = fallTicks + tickProgress;
+        float drift = falling ? (float) Math.sin(time * 0.065f) * 0.65f : 0.0f;
+        float shake = falling ? (float) Math.sin(time * 0.82f) * FALL_SHAKE : 0.0f;
+        if (phase == Phase.LANDING) {
+            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+            shake = (float) Math.sin((phaseTicks + tickProgress) * 2.4f) * LANDING_SHAKE * (1.0f - smooth(t));
+        }
+        return anchorYaw + drift + shake;
     }
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING) {
@@ -257,7 +278,15 @@ public final class IntroController {
             float amount = smooth(phaseTicks / (float) RETURN_TICKS);
             return MathHelper.lerp(amount, anchorPitch, client.player.getPitch(tickProgress));
         }
-        return 78.0f + (float) Math.sin((fallTicks + tickProgress) * 0.045f) * 0.35f;
+        float time = fallTicks + tickProgress;
+        float fallSway = (float) Math.sin(time * 0.045f) * 0.35f;
+        float fallShake = (float) Math.cos(time * 0.91f) * FALL_SHAKE * 0.72f;
+        if (phase == Phase.LANDING) {
+            float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+            float impact = (float) Math.sin((phaseTicks + tickProgress) * 2.8f) * LANDING_SHAKE * (1.0f - smooth(t));
+            return 78.0f + impact;
+        }
+        return 78.0f + fallSway + fallShake;
     }
     private static float lerpAngle(float start, float end, float amount) {
         return start + MathHelper.wrapDegrees(end - start) * amount;
