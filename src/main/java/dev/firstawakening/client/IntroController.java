@@ -121,6 +121,10 @@ public final class IntroController {
             case RETURN_TO_PLAYER -> {
                 sideOffset = MathHelper.lerp(0.28f, sideOffset, 0.0f);
                 forwardOffset = MathHelper.lerp(0.28f, forwardOffset, 0.0f);
+                // Hide the local model as the detached camera reaches the first-person eye point.
+                if (phaseTicks >= RETURN_TICKS - 6) {
+                    client.options.setPerspective(Perspective.FIRST_PERSON);
+                }
                 if (phaseTicks >= RETURN_TICKS) {
                     phase = Phase.COMPLETE;
                     phaseTicks = 0;
@@ -187,12 +191,18 @@ public final class IntroController {
         boolean back = client.options.backKey.isPressed();
         if (left != right) {
             sideTarget += left ? -STEER_ACCELERATION : STEER_ACCELERATION;
-            sideTarget = MathHelper.clamp(sideTarget, -MAX_SIDE_STEER, MAX_SIDE_STEER);
+        } else {
+            // Release the direction gradually instead of retaining full steering momentum.
+            sideTarget = MathHelper.lerp(0.12f, sideTarget, 0.0f);
         }
+        sideTarget = MathHelper.clamp(sideTarget, -MAX_SIDE_STEER, MAX_SIDE_STEER);
+
         if (forward != back) {
             forwardTarget += forward ? STEER_ACCELERATION : -STEER_ACCELERATION;
-            forwardTarget = MathHelper.clamp(forwardTarget, -MAX_FORWARD_STEER, MAX_FORWARD_STEER);
+        } else {
+            forwardTarget = MathHelper.lerp(0.12f, forwardTarget, 0.0f);
         }
+        forwardTarget = MathHelper.clamp(forwardTarget, -MAX_FORWARD_STEER, MAX_FORWARD_STEER);
         sideOffset = MathHelper.lerp(STEER_RESPONSE, sideOffset, sideTarget);
         forwardOffset = MathHelper.lerp(STEER_RESPONSE, forwardOffset, forwardTarget);
     }
@@ -203,8 +213,8 @@ public final class IntroController {
         if (player == null || client.world == null) return;
 
         double radians = Math.toRadians(anchorYaw);
-        double rightX = Math.cos(radians);
-        double rightZ = Math.sin(radians);
+        double rightX = -Math.cos(radians);
+        double rightZ = -Math.sin(radians);
         double forwardX = -Math.sin(radians);
         double forwardZ = Math.cos(radians);
         double desiredX = anchorX + rightX * sideOffset + forwardX * forwardOffset;
@@ -222,6 +232,12 @@ public final class IntroController {
                     double candidateX = desiredX + dx;
                     double candidateZ = desiredZ + dz;
                     double candidateY = topY;
+                    BlockPos feetPos = BlockPos.ofFloored(candidateX, candidateY, candidateZ);
+                    BlockPos floorPos = feetPos.down();
+                    // Only land on a real collision surface, never in liquid or foliage-only space.
+                    if (client.world.getFluidState(feetPos).isEmpty() == false) continue;
+                    if (client.world.getBlockState(floorPos)
+                            .getCollisionShape(client.world, floorPos).isEmpty()) continue;
                     Box destination = player.getBoundingBox().offset(
                             candidateX - player.getX(),
                             candidateY - player.getY(),
@@ -298,7 +314,7 @@ public final class IntroController {
             return MathHelper.lerp(t, cinematicX, landingX);
         }
         double radians = Math.toRadians(anchorYaw);
-        return anchorX + Math.cos(radians) * sideOffset - Math.sin(radians) * forwardOffset;
+        return anchorX - Math.cos(radians) * sideOffset - Math.sin(radians) * forwardOffset;
     }
 
     public double getCameraY(float tickProgress) {
@@ -324,7 +340,7 @@ public final class IntroController {
             return MathHelper.lerp(t, cinematicZ, landingZ);
         }
         double radians = Math.toRadians(anchorYaw);
-        return anchorZ + Math.sin(radians) * sideOffset + Math.cos(radians) * forwardOffset;
+        return anchorZ - Math.sin(radians) * sideOffset + Math.cos(radians) * forwardOffset;
     }
 
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
