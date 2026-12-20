@@ -116,6 +116,7 @@ public final class IntroOverlay {
 
     private static boolean isCinematicPhase(IntroController.Phase phase) {
         return phase == IntroController.Phase.EYES_OPEN
+                || phase == IntroController.Phase.LANDING_EMPTY
                 || phase == IntroController.Phase.FIRST_BLINK
                 || phase == IntroController.Phase.BETWEEN_BLINKS
                 || phase == IntroController.Phase.SECOND_BLINK

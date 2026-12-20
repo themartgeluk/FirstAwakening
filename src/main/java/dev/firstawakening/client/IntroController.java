@@ -20,25 +20,26 @@ import java.util.UUID;
 public final class IntroController {
     public enum Phase {
         IDLE, DARKEN, LOADING, REVEAL, EYES_OPEN, FIRST_BLINK,
-        BETWEEN_BLINKS, SECOND_BLINK, FALLING, LANDING, RETURN_TO_PLAYER, COMPLETE
+        BETWEEN_BLINKS, SECOND_BLINK, FALLING, LANDING_EMPTY, LANDING, RETURN_TO_PLAYER, COMPLETE
     }
 
     private static final IntroController INSTANCE = new IntroController();
     private static final int DARKEN_TICKS = 24;
     private static final int LOADING_TICKS = 64;
-    private static final int REVEAL_TICKS = 42;
-    private static final int EYES_OPEN_TICKS = 32;
-    private static final int BLINK_TICKS = 9;
-    private static final int BETWEEN_BLINKS_TICKS = 22;
-    private static final int FALLING_TICKS = 110;
+    private static final int REVEAL_TICKS = 20;
+    private static final int EYES_OPEN_TICKS = 24;
+    private static final int BLINK_TICKS = 6;
+    private static final int BETWEEN_BLINKS_TICKS = 14;
+    private static final int FALLING_TICKS = 45;
     private static final int CAMERA_FALL_TICKS = REVEAL_TICKS + EYES_OPEN_TICKS
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
-    private static final int LANDING_TICKS = 18;
+    private static final int LANDING_EMPTY_TICKS = 100;
+    private static final int LANDING_TICKS = 45;
     private static final int RETURN_TICKS = 28;
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
-    private static final double FALL_HEIGHT = 72.0;
-    private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 18;
+    private static final double FALL_HEIGHT = 120.0;
+    private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 40;
     private static final double LANDING_CAMERA_DISTANCE = 3.4;
 
     private Phase phase = Phase.IDLE;
@@ -80,7 +81,7 @@ public final class IntroController {
             worldWasPresent = true;
             lastWorld = currentWorld;
         }
-        if (!introConsumedForSession && client.player != null && client.player.isOnGround()) {
+        if (!introConsumedForSession && client.player != null) {
             if (!IntroConfig.introEnabled() || SeenWorldStore.hasSeen(client)) {
                 introConsumedForSession = true;
                 phase = Phase.COMPLETE;
@@ -126,7 +127,6 @@ public final class IntroController {
                 advanceAfter(LOADING_TICKS, Phase.REVEAL);
             }
             case REVEAL -> {
-                if (phaseTicks == 1) beginFall(client);
                 updateFall(client);
                 if (phaseTicks >= REVEAL_TICKS) { phase = Phase.EYES_OPEN; phaseTicks = 0; }
             }
@@ -135,13 +135,18 @@ public final class IntroController {
             case BETWEEN_BLINKS -> { updateFall(client); advanceAfter(BETWEEN_BLINKS_TICKS, Phase.SECOND_BLINK); }
             case SECOND_BLINK -> { updateFall(client); advanceAfter(BLINK_TICKS, Phase.FALLING); }
             case FALLING -> { updateFall(client); advanceAfter(FALLING_TICKS, Phase.LANDING); }
-            case LANDING -> {
+            case LANDING_EMPTY -> {
                 if (phaseTicks == 1) {
                     stopWind(client);
                     resolveAndApplyLanding(client);
+                    client.options.setPerspective(Perspective.FIRST_PERSON);
+                }
+                steering.center(0.22f);
+                advanceAfter(LANDING_EMPTY_TICKS, Phase.LANDING);
+            }
+            case LANDING -> {
+                if (phaseTicks == 1) {
                     if (client.player != null) client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.65f, 0.9f);
-                    // The custom camera is detached, but third-person rendering is enabled
-                    // briefly so the local player's actual skin is visible in the shot.
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
                 }
                 steering.center(0.22f);
@@ -191,6 +196,8 @@ public final class IntroController {
         perspectiveOverridden = true;
         phase = Phase.DARKEN;
         phaseTicks = 0;
+        // Activate the elevated camera before the first visible frame.
+        beginFall(client);
     }
 
     private void beginFall(MinecraftClient client) {
@@ -418,10 +425,10 @@ public final class IntroController {
     }
 
     public double getCameraX(float tickProgress) {
-        if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
+        if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double radians = Math.toRadians(anchorYaw);
             double cinematicX = landingX - Math.sin(radians) * LANDING_CAMERA_DISTANCE;
-            if (phase == Phase.LANDING) return cinematicX;
+            if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) return cinematicX;
             float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             return MathHelper.lerp(t, cinematicX, landingX);
         }
@@ -434,7 +441,8 @@ public final class IntroController {
     public double getCameraY(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double cinematicY = landingY + 2.0;
-            if (phase == Phase.LANDING) {
+            if (phase == Phase.LANDING_EMPTY) return cinematicY;
+            if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) {
                 float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
                 return cinematicY + 0.18 * Math.sin(t * Math.PI) * (1.0 - t);
             }
@@ -443,14 +451,14 @@ public final class IntroController {
             return MathHelper.lerp(t, cinematicY, playerEyeY);
         }
         float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
-        return anchorY + FALL_HEIGHT * (1.0 - progress);
+        return anchorY + FALL_HEIGHT * (1.0 - progress * progress);
     }
 
     public double getCameraZ(float tickProgress) {
         if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double radians = Math.toRadians(anchorYaw);
             double cinematicZ = landingZ + Math.cos(radians) * LANDING_CAMERA_DISTANCE;
-            if (phase == Phase.LANDING) return cinematicZ;
+            if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) return cinematicZ;
             float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             return MathHelper.lerp(t, cinematicZ, landingZ);
         }
@@ -477,6 +485,7 @@ public final class IntroController {
     }
 
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
+        if (phase == Phase.LANDING_EMPTY) return 8.0f;
         if (phase == Phase.LANDING) {
             float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
             float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
@@ -500,8 +509,16 @@ public final class IntroController {
         float t = MathHelper.clamp(value, 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
+    public float getLandingFallRenderOffset(float tickProgress) {
+        if (phase != Phase.LANDING) return 0.0f;
+        float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
+        return 55.0f * (1.0f - t * t);
+    }
+
     private static float blink(float value) {
         float t = MathHelper.clamp(value, 0.0f, 1.0f);
-        return 1.0f - Math.abs(2.0f * t - 1.0f);
+        if (t < 0.35f) return smooth(t / 0.35f);
+        if (t < 0.65f) return 1.0f;
+        return 1.0f - smooth((t - 0.65f) / 0.35f);
     }
 }
