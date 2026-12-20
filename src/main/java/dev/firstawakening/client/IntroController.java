@@ -134,7 +134,7 @@ public final class IntroController {
             case FIRST_BLINK -> { updateFall(client); advanceAfter(BLINK_TICKS, Phase.BETWEEN_BLINKS); }
             case BETWEEN_BLINKS -> { updateFall(client); advanceAfter(BETWEEN_BLINKS_TICKS, Phase.SECOND_BLINK); }
             case SECOND_BLINK -> { updateFall(client); advanceAfter(BLINK_TICKS, Phase.FALLING); }
-            case FALLING -> { updateFall(client); advanceAfter(FALLING_TICKS, Phase.LANDING); }
+            case FALLING -> { updateFall(client); advanceAfter(FALLING_TICKS, Phase.LANDING_EMPTY); }
             case LANDING_EMPTY -> {
                 if (phaseTicks == 1) {
                     stopWind(client);

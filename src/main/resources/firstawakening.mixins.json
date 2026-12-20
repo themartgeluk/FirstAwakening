@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "CameraMixin",
-    "KeyboardInputMixin",
-    "PlayerFallRenderMixin"
+    "KeyboardInputMixin"
   ],
   "injectors": {
     "defaultRequire": 1
