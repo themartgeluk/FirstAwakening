@@ -12,6 +12,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Heightmap;
+import net.minecraft.sound.SoundEvents;
 
 import java.util.UUID;
 
@@ -132,6 +133,7 @@ public final class IntroController {
                 if (phaseTicks == 1) {
                     stopWind(client);
                     resolveAndApplyLanding(client);
+                    if (client.player != null) client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.65f, 0.9f);
                     // The custom camera is detached, but third-person rendering is enabled
                     // briefly so the local player's actual skin is visible in the shot.
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
