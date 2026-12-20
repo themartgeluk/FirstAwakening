@@ -61,6 +61,9 @@ public final class IntroController {
     private float sideOffset, sideTarget;
     private float forwardOffset, forwardTarget;
     private int fallTicks;
+    private int skipHoldTicks;
+    private ClientWorld introWorld;
+    private float startingHealth;
     private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
     private IntroController() {}
@@ -74,9 +77,20 @@ public final class IntroController {
             if (client.getNetworkHandler() == null) resetTransientState(client);
             return;
         }
+        if (phase != Phase.IDLE && phase != Phase.COMPLETE && lastWorld != null && currentWorld != lastWorld) {
+            abortIntro(client);
+            return;
+        }
         if (!worldWasPresent || currentWorld != lastWorld) {
             worldWasPresent = true;
             lastWorld = currentWorld;
+        }
+        // Keep the cinematic local and authoritative: remote servers own player movement
+        // and may apply anti-cheat corrections to the scripted landing position.
+        if (client.getServer() == null && !introConsumedForSession) {
+            introConsumedForSession = true;
+            phase = Phase.COMPLETE;
+            return;
         }
         if (!introConsumedForSession && client.player != null) {
             if (SeenWorldStore.hasSeen(client)) {
@@ -87,6 +101,27 @@ public final class IntroController {
             }
         }
         if (phase == Phase.IDLE || phase == Phase.COMPLETE) return;
+        if (client.player == null || !client.player.isAlive() || client.player.hasVehicle()
+                || client.player.isSpectator() || client.player.getAbilities().flying
+                || client.player.isTouchingWater() || client.player.isInLava()
+                || client.player.getHealth() < startingHealth) {
+            abortIntro(client);
+            return;
+        }
+        // The intro is a camera sequence, not a physics simulation. Keep the local
+        // player stationary and clear accumulated fall damage while it runs.
+        client.player.setVelocity(0.0, 0.0, 0.0);
+        client.player.fallDistance = 0.0f;
+
+        if (client.options.jumpKey.isPressed()) {
+            skipHoldTicks++;
+            if (skipHoldTicks >= 10) {
+                finishIntroImmediately(client);
+                return;
+            }
+        } else {
+            skipHoldTicks = 0;
+        }
 
         phaseTicks++;
         switch (phase) {
@@ -164,6 +199,9 @@ public final class IntroController {
     private void beginIntro(MinecraftClient client) {
         introConsumedForSession = true;
         previousPerspective = client.options.getPerspective();
+        startingHealth = client.player != null ? client.player.getHealth() : 20.0f;
+        introWorld = client.world;
+        skipHoldTicks = 0;
         client.options.setPerspective(Perspective.FIRST_PERSON);
         perspectiveOverridden = true;
         phase = Phase.DARKEN;
@@ -214,7 +252,7 @@ public final class IntroController {
     /** Finds a clear ground position under the steer-selected landing point. */
     private void resolveAndApplyLanding(MinecraftClient client) {
         PlayerEntity player = client.player;
-        if (player == null || client.world == null) return;
+        if (player == null || client.world == null || client.getServer() == null) return;
 
         double radians = Math.toRadians(anchorYaw);
         double rightX = -Math.cos(radians);
@@ -238,10 +276,19 @@ public final class IntroController {
                     double candidateY = topY;
                     BlockPos feetPos = BlockPos.ofFloored(candidateX, candidateY, candidateZ);
                     BlockPos floorPos = feetPos.down();
-                    // Only land on a real collision surface, never in liquid or foliage-only space.
-                    if (client.world.getFluidState(feetPos).isEmpty() == false) continue;
-                    if (client.world.getBlockState(floorPos)
-                            .getCollisionShape(client.world, floorPos).isEmpty()) continue;
+                    // Only land on a nearby, non-hazardous collision surface.
+                    if (Math.abs(candidateY - anchorY) > 6.0) continue;
+                    if (!client.world.getFluidState(feetPos).isEmpty()) continue;
+                    var floorState = client.world.getBlockState(floorPos);
+                    if (floorState.isOf(net.minecraft.block.Blocks.MAGMA_BLOCK)
+                            || floorState.isOf(net.minecraft.block.Blocks.CAMPFIRE)
+                            || floorState.isOf(net.minecraft.block.Blocks.SOUL_CAMPFIRE)
+                            || floorState.isOf(net.minecraft.block.Blocks.CACTUS)
+                            || floorState.isOf(net.minecraft.block.Blocks.SWEET_BERRY_BUSH)
+                            || floorState.isOf(net.minecraft.block.Blocks.WITHER_ROSE)
+                            || floorState.isOf(net.minecraft.block.Blocks.FIRE)
+                            || floorState.isOf(net.minecraft.block.Blocks.SOUL_FIRE)) continue;
+                    if (floorState.getCollisionShape(client.world, floorPos).isEmpty()) continue;
                     Box destination = player.getBoundingBox().offset(
                             candidateX - player.getX(),
                             candidateY - player.getY(),
@@ -313,6 +360,39 @@ public final class IntroController {
         }
     }
 
+    private void abortIntro(MinecraftClient client) {
+        stopWind(client);
+        restorePerspective(client);
+        phase = Phase.COMPLETE;
+        phaseTicks = 0;
+        cameraActive = false;
+        fallTicks = 0;
+        skipHoldTicks = 0;
+        introWorld = null;
+        sideOffset = sideTarget = 0.0f;
+        forwardOffset = forwardTarget = 0.0f;
+        skipHoldTicks = 0;
+        if (client.player != null) {
+            client.player.setVelocity(0.0, 0.0, 0.0);
+            client.player.fallDistance = 0.0f;
+        }
+    }
+
+    private void finishIntroImmediately(MinecraftClient client) {
+        stopWind(client);
+        restorePerspective(client);
+        phase = Phase.COMPLETE;
+        phaseTicks = 0;
+        cameraActive = false;
+        fallTicks = 0;
+        skipHoldTicks = 0;
+        if (client.player != null) {
+            client.player.setVelocity(0.0, 0.0, 0.0);
+            client.player.fallDistance = 0.0f;
+        }
+        if (client.world != null) SeenWorldStore.markSeen(client);
+    }
+
     private void resetTransientState(MinecraftClient client) {
         restorePerspective(client);
         phase = Phase.IDLE;
@@ -331,6 +411,7 @@ public final class IntroController {
     public boolean isCameraActive() { return cameraActive && phase != Phase.IDLE && phase != Phase.COMPLETE; }
     public Phase getPhase() { return phase; }
     public int getPhaseTicks() { return phaseTicks; }
+    public float getSkipProgress() { return MathHelper.clamp(skipHoldTicks / 10.0f, 0.0f, 1.0f); }
 
     public float getOverlayAlpha() {
         return switch (phase) {
@@ -348,16 +429,18 @@ public final class IntroController {
         return Math.min(1.0f, phaseTicks / (float) LOADING_TICKS);
     }
 
-    public double getCameraX() {
+    public double getCameraX(float tickProgress) {
         if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double radians = Math.toRadians(anchorYaw);
             double cinematicX = landingX - Math.sin(radians) * LANDING_CAMERA_DISTANCE;
             if (phase == Phase.LANDING) return cinematicX;
-            float t = smooth(phaseTicks / (float) RETURN_TICKS);
+            float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             return MathHelper.lerp(t, cinematicX, landingX);
         }
         double radians = Math.toRadians(anchorYaw);
-        return anchorX - Math.cos(radians) * sideOffset - Math.sin(radians) * forwardOffset;
+        float side = MathHelper.lerp(tickProgress, sideOffset, sideTarget);
+        float forward = MathHelper.lerp(tickProgress, forwardOffset, forwardTarget);
+        return anchorX - Math.cos(radians) * side - Math.sin(radians) * forward;
     }
 
     public double getCameraY(float tickProgress) {
@@ -374,16 +457,18 @@ public final class IntroController {
         return anchorY + FALL_HEIGHT * (1.0 - progress);
     }
 
-    public double getCameraZ() {
+    public double getCameraZ(float tickProgress) {
         if (phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double radians = Math.toRadians(anchorYaw);
             double cinematicZ = landingZ + Math.cos(radians) * LANDING_CAMERA_DISTANCE;
             if (phase == Phase.LANDING) return cinematicZ;
-            float t = smooth(phaseTicks / (float) RETURN_TICKS);
+            float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             return MathHelper.lerp(t, cinematicZ, landingZ);
         }
         double radians = Math.toRadians(anchorYaw);
-        return anchorZ - Math.sin(radians) * sideOffset + Math.cos(radians) * forwardOffset;
+        float side = MathHelper.lerp(tickProgress, sideOffset, sideTarget);
+        float forward = MathHelper.lerp(tickProgress, forwardOffset, forwardTarget);
+        return anchorZ - Math.sin(radians) * side + Math.cos(radians) * forward;
     }
 
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
