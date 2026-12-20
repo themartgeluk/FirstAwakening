@@ -56,7 +56,7 @@ public final class IntroController {
     private final SteeringModel steering = new SteeringModel();
     private int fallTicks;
     private int skipHoldTicks;
-    private float startingHealth;
+    private float lastHealth;
     private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
     private IntroController() {}
@@ -90,10 +90,11 @@ public final class IntroController {
         if (client.player == null || !client.player.isAlive() || client.player.hasVehicle()
                 || client.player.isSpectator() || client.player.getAbilities().flying
                 || client.player.isTouchingWater() || client.player.isInLava()
-                || client.player.getHealth() < startingHealth) {
+                || client.player.getHealth() < lastHealth) {
             abortIntro(client);
             return;
         }
+        lastHealth = client.player.getHealth();
         // The intro is a camera sequence, not a physics simulation. Keep the local
         // player stationary and clear accumulated fall damage while it runs.
         client.player.setVelocity(0.0, 0.0, 0.0);
@@ -178,7 +179,7 @@ public final class IntroController {
     private void beginIntro(MinecraftClient client) {
         introConsumedForSession = true;
         previousPerspective = client.options.getPerspective();
-        startingHealth = client.player != null ? client.player.getHealth() : 20.0f;
+        lastHealth = client.player != null ? client.player.getHealth() : 20.0f;
         skipHoldTicks = 0;
         client.options.setPerspective(Perspective.FIRST_PERSON);
         perspectiveOverridden = true;
@@ -241,16 +242,12 @@ public final class IntroController {
                     BlockPos floorPos = feetPos.down();
                     // Only land on a nearby, non-hazardous collision surface.
                     if (Math.abs(candidateY - anchorY) > 6.0) continue;
-                    if (!client.world.getFluidState(feetPos).isEmpty()) continue;
-                    var floorState = client.world.getBlockState(floorPos);
-                    if (floorState.isOf(net.minecraft.block.Blocks.MAGMA_BLOCK)
-                            || floorState.isOf(net.minecraft.block.Blocks.CAMPFIRE)
-                            || floorState.isOf(net.minecraft.block.Blocks.SOUL_CAMPFIRE)
-                            || floorState.isOf(net.minecraft.block.Blocks.CACTUS)
-                            || floorState.isOf(net.minecraft.block.Blocks.SWEET_BERRY_BUSH)
-                            || floorState.isOf(net.minecraft.block.Blocks.WITHER_ROSE)
-                            || floorState.isOf(net.minecraft.block.Blocks.FIRE)
-                            || floorState.isOf(net.minecraft.block.Blocks.SOUL_FIRE)) continue;
+                    BlockPos headPos = feetPos.up();
+                    if (!client.world.getFluidState(feetPos).isEmpty()
+                            || !client.world.getFluidState(headPos).isEmpty()) continue;
+                    if (isHazardousLandingBlock(client.world.getBlockState(floorPos))
+                            || isHazardousLandingBlock(client.world.getBlockState(feetPos))
+                            || isHazardousLandingBlock(client.world.getBlockState(headPos))) continue;
                     if (floorState.getCollisionShape(client.world, floorPos).isEmpty()) continue;
                     Box destination = player.getBoundingBox().offset(
                             candidateX - player.getX(),
@@ -303,7 +300,11 @@ public final class IntroController {
             var world = serverPlayer.getEntityWorld();
             BlockPos feetPos = BlockPos.ofFloored(targetX, targetY, targetZ);
             BlockPos floorPos = feetPos.down();
-            if (!world.getFluidState(feetPos).isEmpty()) return;
+            BlockPos headPos = feetPos.up();
+            if (!world.getFluidState(feetPos).isEmpty() || !world.getFluidState(headPos).isEmpty()) return;
+            if (isHazardousLandingBlock(world.getBlockState(floorPos))
+                    || isHazardousLandingBlock(world.getBlockState(feetPos))
+                    || isHazardousLandingBlock(world.getBlockState(headPos))) return;
             if (world.getBlockState(floorPos).getCollisionShape(world, floorPos).isEmpty()) return;
 
             Box destination = serverPlayer.getBoundingBox().offset(
@@ -318,6 +319,17 @@ public final class IntroController {
             serverPlayer.setOnGround(true);
             serverPlayer.fallDistance = 0.0;
         });
+    }
+
+    private static boolean isHazardousLandingBlock(net.minecraft.block.BlockState state) {
+        return state.isOf(net.minecraft.block.Blocks.MAGMA_BLOCK)
+                || state.isOf(net.minecraft.block.Blocks.CAMPFIRE)
+                || state.isOf(net.minecraft.block.Blocks.SOUL_CAMPFIRE)
+                || state.isOf(net.minecraft.block.Blocks.CACTUS)
+                || state.isOf(net.minecraft.block.Blocks.SWEET_BERRY_BUSH)
+                || state.isOf(net.minecraft.block.Blocks.WITHER_ROSE)
+                || state.isOf(net.minecraft.block.Blocks.FIRE)
+                || state.isOf(net.minecraft.block.Blocks.SOUL_FIRE);
     }
 
     private void advanceAfter(int duration, Phase next) {
