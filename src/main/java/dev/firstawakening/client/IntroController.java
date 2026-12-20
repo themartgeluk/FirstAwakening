@@ -2,9 +2,7 @@ package dev.firstawakening.client;
 
 import dev.firstawakening.FirstAwakeningSounds;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.server.integrated.IntegratedServer;
@@ -53,7 +51,7 @@ public final class IntroController {
     private boolean cameraActive;
     private boolean perspectiveOverridden;
     private boolean windStarted;
-    private PositionedSoundInstance windSound;
+    private SoundInstance windSound;
     private ClientWorld lastWorld;
     private double anchorX, anchorY, anchorZ;
     private double landingX, landingY, landingZ;
@@ -180,11 +178,7 @@ public final class IntroController {
 
     private void playWind(MinecraftClient client) {
         if (windSound != null && client.getSoundManager().isPlaying(windSound)) return;
-        windSound = new PositionedSoundInstance(
-                FirstAwakeningSounds.FALL_WIND_ID, SoundCategory.MASTER, 0.82f, 1.0f,
-                SoundInstance.createRandom(), true, 0,
-                SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true
-        );
+        windSound = FirstAwakeningSounds.createFallWindLoop();
         client.getSoundManager().play(windSound);
     }
 
