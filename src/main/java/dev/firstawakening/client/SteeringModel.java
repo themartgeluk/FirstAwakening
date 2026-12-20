@@ -14,7 +14,7 @@ public final class SteeringModel {
 
     public void tick(boolean left, boolean right, boolean forward, boolean back) {
         sideTarget = accelerateAxis(sideTarget, left, right, MAX_SIDE);
-        forwardTarget = accelerateAxis(forwardTarget, forward, back, MAX_FORWARD);
+        forwardTarget = accelerateAxis(forwardTarget, back, forward, MAX_FORWARD);
         sideOffset = lerp(RESPONSE, sideOffset, sideTarget);
         forwardOffset = lerp(RESPONSE, forwardOffset, forwardTarget);
     }
