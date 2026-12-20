@@ -2,7 +2,6 @@ package dev.firstawakening.client;
 
 import dev.firstawakening.FirstAwakeningSounds;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.server.integrated.IntegratedServer;
@@ -51,7 +50,7 @@ public final class IntroController {
     private boolean cameraActive;
     private boolean perspectiveOverridden;
     private boolean windStarted;
-    private SoundInstance windSound;
+    private FallWindSoundInstance windSound;
     private ClientWorld lastWorld;
     private double anchorX, anchorY, anchorZ;
     private double landingX, landingY, landingZ;
@@ -60,7 +59,6 @@ public final class IntroController {
     private float forwardOffset, forwardTarget;
     private int fallTicks;
     private int skipHoldTicks;
-    private ClientWorld introWorld;
     private float startingHealth;
     private Perspective previousPerspective = Perspective.FIRST_PERSON;
 
@@ -83,15 +81,8 @@ public final class IntroController {
             worldWasPresent = true;
             lastWorld = currentWorld;
         }
-        // Keep the cinematic local and authoritative: remote servers own player movement
-        // and may apply anti-cheat corrections to the scripted landing position.
-        if (client.getServer() == null && !introConsumedForSession) {
-            introConsumedForSession = true;
-            phase = Phase.COMPLETE;
-            return;
-        }
         if (!introConsumedForSession && client.player != null) {
-            if (SeenWorldStore.hasSeen(client)) {
+            if (!IntroConfig.introEnabled() || SeenWorldStore.hasSeen(client)) {
                 introConsumedForSession = true;
                 phase = Phase.COMPLETE;
             } else {
@@ -178,13 +169,13 @@ public final class IntroController {
 
     private void playWind(MinecraftClient client) {
         if (windSound != null && client.getSoundManager().isPlaying(windSound)) return;
-        windSound = FirstAwakeningSounds.createFallWindLoop();
+        windSound = FirstAwakeningSounds.createFallWindLoop(IntroConfig.windVolume());
         client.getSoundManager().play(windSound);
     }
 
     private void stopWind(MinecraftClient client) {
         if (windSound != null) {
-            client.getSoundManager().stop(windSound);
+            windSound.fadeOut();
             windSound = null;
         }
         windStarted = false;
@@ -194,7 +185,6 @@ public final class IntroController {
         introConsumedForSession = true;
         previousPerspective = client.options.getPerspective();
         startingHealth = client.player != null ? client.player.getHealth() : 20.0f;
-        introWorld = client.world;
         skipHoldTicks = 0;
         client.options.setPerspective(Perspective.FIRST_PERSON);
         perspectiveOverridden = true;
@@ -246,7 +236,7 @@ public final class IntroController {
     /** Finds a clear ground position under the steer-selected landing point. */
     private void resolveAndApplyLanding(MinecraftClient client) {
         PlayerEntity player = client.player;
-        if (player == null || client.world == null || client.getServer() == null) return;
+        if (player == null || client.world == null) return;
 
         double radians = Math.toRadians(anchorYaw);
         double rightX = -Math.cos(radians);
@@ -289,14 +279,22 @@ public final class IntroController {
                             candidateZ - player.getZ()
                     );
                     if (!client.world.isSpaceEmpty(player, destination)) continue;
-                    landingX = candidateX;
-                    landingY = candidateY;
-                    landingZ = candidateZ;
-                    player.setPosition(landingX, landingY, landingZ);
-                    player.setVelocity(0.0, 0.0, 0.0);
-                    player.setOnGround(true);
-                    player.fallDistance = 0.0;
-                    syncIntegratedServerLanding(client, player);
+                    if (client.getServer() == null) {
+                        // Remote servers remain authoritative: play the landing shot at the
+                        // current server-approved position instead of client-side teleporting.
+                        landingX = player.getX();
+                        landingY = player.getY();
+                        landingZ = player.getZ();
+                    } else {
+                        landingX = candidateX;
+                        landingY = candidateY;
+                        landingZ = candidateZ;
+                        player.setPosition(landingX, landingY, landingZ);
+                        player.setVelocity(0.0, 0.0, 0.0);
+                        player.setOnGround(true);
+                        player.fallDistance = 0.0;
+                        syncIntegratedServerLanding(client, player);
+                    }
                     return;
                 }
             }
@@ -362,7 +360,6 @@ public final class IntroController {
         cameraActive = false;
         fallTicks = 0;
         skipHoldTicks = 0;
-        introWorld = null;
         sideOffset = sideTarget = 0.0f;
         forwardOffset = forwardTarget = 0.0f;
         skipHoldTicks = 0;
@@ -407,20 +404,21 @@ public final class IntroController {
     public int getPhaseTicks() { return phaseTicks; }
     public float getSkipProgress() { return MathHelper.clamp(skipHoldTicks / 10.0f, 0.0f, 1.0f); }
 
-    public float getOverlayAlpha() {
+    public float getOverlayAlpha(float tickProgress) {
+        float time = phaseTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f);
         return switch (phase) {
-            case DARKEN -> smooth(phaseTicks / (float) DARKEN_TICKS);
+            case DARKEN -> smooth(time / (float) DARKEN_TICKS);
             case LOADING -> 1.0f;
-            case REVEAL -> 1.0f - smooth(phaseTicks / (float) REVEAL_TICKS);
-            case FIRST_BLINK, SECOND_BLINK -> blink(phaseTicks / (float) BLINK_TICKS);
-            case LANDING -> 0.16f * (1.0f - smooth(phaseTicks / (float) LANDING_TICKS));
+            case REVEAL -> 1.0f - smooth(time / (float) REVEAL_TICKS);
+            case FIRST_BLINK, SECOND_BLINK -> blink(time / (float) BLINK_TICKS);
+            case LANDING -> 0.16f * (1.0f - smooth(time / (float) LANDING_TICKS));
             default -> 0.0f;
         };
     }
 
-    public float getLoadingProgress() {
+    public float getLoadingProgress(float tickProgress) {
         if (phase != Phase.LOADING) return 0.0f;
-        return Math.min(1.0f, phaseTicks / (float) LOADING_TICKS);
+        return Math.min(1.0f, (phaseTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) LOADING_TICKS);
     }
 
     public double getCameraX(float tickProgress) {
@@ -467,7 +465,7 @@ public final class IntroController {
 
     public float getCameraYaw(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING) {
-            float impact = (1.0f - smooth(phaseTicks / 6.0f)) * LANDING_SHAKE;
+            float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
             return anchorYaw + 180.0f
                     + (float) Math.sin(phaseTicks * 1.7f) * impact * 0.16f;
         }
@@ -477,14 +475,14 @@ public final class IntroController {
         }
         float time = fallTicks + tickProgress;
         float drift = (float) Math.sin(time * 0.065f) * 0.65f;
-        float shake = (float) Math.sin(time * 0.82f) * FALL_SHAKE;
+        float shake = IntroConfig.fallShakeEnabled() ? (float) Math.sin(time * 0.82f) * FALL_SHAKE : 0.0f;
         return anchorYaw + drift + shake;
     }
 
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING) {
             float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-            float impact = (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE;
+            float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
             float settle = (float) Math.cos((phaseTicks + tickProgress) * 1.55f) * impact * 0.55f;
             return MathHelper.lerp(smooth(t), 12.0f, 8.0f) + settle;
         }
