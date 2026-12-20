@@ -13,6 +13,7 @@ public final class FirstAwakeningClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        IntroConfig.load();
         FirstAwakeningSounds.register();
         ClientTickEvents.END_CLIENT_TICK.register(IntroController.getInstance()::tick);
         IntroOverlay.register();
