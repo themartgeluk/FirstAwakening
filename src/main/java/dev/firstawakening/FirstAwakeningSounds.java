@@ -24,7 +24,7 @@ public final class FirstAwakeningSounds {
     public static SoundInstance createFallWindLoop() {
         return new PositionedSoundInstance(
                 FALL_WIND_ID,
-                SoundCategory.MASTER,
+                SoundCategory.PLAYERS,
                 0.82f,
                 1.0f,
                 Random.create(),
