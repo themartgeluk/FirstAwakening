@@ -37,7 +37,8 @@ public final class IntroOverlay {
         }
 
         if (phase == IntroController.Phase.LOADING) {
-            renderLoader(context, client, controller, width, height, tickProgress);
+            // The branded loader is drawn over LevelLoadingScreen before the world appears.
+            // Once the world exists, keep this short wind-only interval fully black.
         } else if (isCinematicPhase(phase)) {
             context.drawCenteredTextWithShadow(
                     client.textRenderer,

@@ -1,51 +1,73 @@
 package dev.firstawakening.client;
 
+/**
+ * Render-interpolated steering. The simulation advances small velocity steps on
+ * client ticks, while the camera interpolates between the previous and current
+ * positions each rendered frame to avoid visible 20 Hz snapping.
+ */
 public final class SteeringModel {
     private static final float MAX_SIDE = 4.0f;
     private static final float MAX_FORWARD = 5.0f;
-    private static final float ACCELERATION = 0.085f;
-    private static final float RELEASE = 0.12f;
-    private static final float RESPONSE = 0.18f;
+    private static final float SIDE_ACCELERATION = 0.012f;
+    private static final float FORWARD_ACCELERATION = 0.014f;
+    private static final float MAX_SIDE_SPEED = 0.14f;
+    private static final float MAX_FORWARD_SPEED = 0.16f;
+    private static final float DRAG = 0.72f;
+    private static final float RETURN_FORCE = 0.035f;
 
-    private float sideOffset;
-    private float sideTarget;
-    private float forwardOffset;
-    private float forwardTarget;
+    private float sideOffset, previousSideOffset, sideVelocity;
+    private float forwardOffset, previousForwardOffset, forwardVelocity;
 
     public void tick(boolean left, boolean right, boolean forward, boolean back) {
-        sideTarget = accelerateAxis(sideTarget, left, right, MAX_SIDE);
-        forwardTarget = accelerateAxis(forwardTarget, back, forward, MAX_FORWARD);
-        sideOffset = lerp(RESPONSE, sideOffset, sideTarget);
-        forwardOffset = lerp(RESPONSE, forwardOffset, forwardTarget);
+        previousSideOffset = sideOffset;
+        previousForwardOffset = forwardOffset;
+
+        sideVelocity = updateVelocity(sideVelocity, sideOffset, left, right,
+                SIDE_ACCELERATION, MAX_SIDE_SPEED);
+        forwardVelocity = updateVelocity(forwardVelocity, forwardOffset, back, forward,
+                FORWARD_ACCELERATION, MAX_FORWARD_SPEED);
+
+        sideOffset = clamp(sideOffset + sideVelocity, -MAX_SIDE, MAX_SIDE);
+        forwardOffset = clamp(forwardOffset + forwardVelocity, -MAX_FORWARD, MAX_FORWARD);
+        if (Math.abs(sideOffset) >= MAX_SIDE) sideVelocity = 0.0f;
+        if (Math.abs(forwardOffset) >= MAX_FORWARD) forwardVelocity = 0.0f;
     }
 
-    private static float accelerateAxis(float target, boolean negative, boolean positive, float limit) {
-        if (negative != positive) target += negative ? -ACCELERATION : ACCELERATION;
-        else target = lerp(RELEASE, target, 0.0f);
-        return clamp(target, -limit, limit);
+    private static float updateVelocity(float velocity, float offset, boolean negative,
+                                        boolean positive, float acceleration, float maxSpeed) {
+        if (negative != positive) {
+            velocity += negative ? -acceleration : acceleration;
+        } else {
+            velocity = (velocity - offset * RETURN_FORCE) * DRAG;
+        }
+        return clamp(velocity, -maxSpeed, maxSpeed);
     }
 
     public void center(float response) {
-        sideTarget = lerp(response, sideTarget, 0.0f);
-        forwardTarget = lerp(response, forwardTarget, 0.0f);
-        sideOffset = lerp(response, sideOffset, 0.0f);
-        forwardOffset = lerp(response, forwardOffset, 0.0f);
+        float amount = clamp(response, 0.0f, 1.0f);
+        previousSideOffset = sideOffset;
+        previousForwardOffset = forwardOffset;
+        sideOffset += (0.0f - sideOffset) * amount;
+        forwardOffset += (0.0f - forwardOffset) * amount;
+        sideVelocity *= 1.0f - amount;
+        forwardVelocity *= 1.0f - amount;
+        if (amount >= 1.0f) reset();
     }
 
     public float interpolatedSide(float tickProgress) {
-        return lerp(clamp(tickProgress, 0.0f, 1.0f), sideOffset, sideTarget);
+        return lerp(clamp(tickProgress, 0.0f, 1.0f), previousSideOffset, sideOffset);
     }
 
     public float interpolatedForward(float tickProgress) {
-        return lerp(clamp(tickProgress, 0.0f, 1.0f), forwardOffset, forwardTarget);
+        return lerp(clamp(tickProgress, 0.0f, 1.0f), previousForwardOffset, forwardOffset);
     }
 
     public float sideOffset() { return sideOffset; }
     public float forwardOffset() { return forwardOffset; }
 
     public void reset() {
-        sideOffset = sideTarget = 0.0f;
-        forwardOffset = forwardTarget = 0.0f;
+        sideOffset = previousSideOffset = sideVelocity = 0.0f;
+        forwardOffset = previousForwardOffset = forwardVelocity = 0.0f;
     }
 
     private static float lerp(float amount, float start, float end) {
