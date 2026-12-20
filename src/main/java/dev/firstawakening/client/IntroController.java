@@ -221,7 +221,7 @@ public final class IntroController {
         double forwardX = -Math.sin(radians);
         double forwardZ = Math.cos(radians);
         double desiredX = anchorX + rightX * steering.sideOffset() + forwardX * steering.forwardOffset();
-        double desiredZ = anchorZ + rightZ * sideOffset + forwardZ * forwardOffset;
+        double desiredZ = anchorZ + rightZ * steering.sideOffset() + forwardZ * steering.forwardOffset();
 
         BlockPos origin = BlockPos.ofFloored(desiredX, landingY, desiredZ);
         // Prefer the intended spot; if obstructed, search nearby safe columns.
@@ -337,8 +337,7 @@ public final class IntroController {
         cameraActive = false;
         fallTicks = 0;
         skipHoldTicks = 0;
-        sideOffset = sideTarget = 0.0f;
-        forwardOffset = forwardTarget = 0.0f;
+        steering.reset();
         skipHoldTicks = 0;
         if (client.player != null) {
             client.player.setVelocity(0.0, 0.0, 0.0);
@@ -435,8 +434,8 @@ public final class IntroController {
             return MathHelper.lerp(t, cinematicZ, landingZ);
         }
         double radians = Math.toRadians(anchorYaw);
-        float side = MathHelper.lerp(tickProgress, sideOffset, sideTarget);
-        float forward = MathHelper.lerp(tickProgress, forwardOffset, forwardTarget);
+        float side = steering.interpolatedSide(tickProgress);
+        float forward = steering.interpolatedForward(tickProgress);
         return anchorZ - Math.sin(radians) * side + Math.cos(radians) * forward;
     }
 
