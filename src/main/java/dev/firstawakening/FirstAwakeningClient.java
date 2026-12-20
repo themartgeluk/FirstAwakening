@@ -2,6 +2,7 @@ package dev.firstawakening;
 
 import dev.firstawakening.client.IntroController;
 import dev.firstawakening.client.IntroOverlay;
+import dev.firstawakening.client.IntroConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.slf4j.Logger;
