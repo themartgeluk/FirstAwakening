@@ -37,10 +37,6 @@ public final class IntroController {
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
     private static final double FALL_HEIGHT = 72.0;
-    private static final float MAX_SIDE_STEER = 4.0f;
-    private static final float MAX_FORWARD_STEER = 5.0f;
-    private static final float STEER_ACCELERATION = 0.085f;
-    private static final float STEER_RESPONSE = 0.18f;
     private static final int WIND_START_LOADING_TICK = LOADING_TICKS - 18;
     private static final double LANDING_CAMERA_DISTANCE = 3.4;
 
@@ -56,8 +52,7 @@ public final class IntroController {
     private double anchorX, anchorY, anchorZ;
     private double landingX, landingY, landingZ;
     private float anchorYaw, anchorPitch;
-    private float sideOffset, sideTarget;
-    private float forwardOffset, forwardTarget;
+    private final SteeringModel steering = new SteeringModel();
     private int fallTicks;
     private int skipHoldTicks;
     private float startingHealth;
@@ -141,15 +136,11 @@ public final class IntroController {
                     // briefly so the local player's actual skin is visible in the shot.
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
                 }
-                sideTarget = 0.0f;
-                forwardTarget = 0.0f;
-                sideOffset = MathHelper.lerp(0.22f, sideOffset, 0.0f);
-                forwardOffset = MathHelper.lerp(0.22f, forwardOffset, 0.0f);
+                steering.center(0.22f);
                 advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
             }
             case RETURN_TO_PLAYER -> {
-                sideOffset = MathHelper.lerp(0.28f, sideOffset, 0.0f);
-                forwardOffset = MathHelper.lerp(0.28f, forwardOffset, 0.0f);
+                steering.center(0.28f);
                 // Hide the local model as the detached camera reaches the first-person eye point.
                 if (phaseTicks >= RETURN_TICKS - 6) {
                     client.options.setPerspective(Perspective.FIRST_PERSON);
@@ -203,8 +194,7 @@ public final class IntroController {
         landingX = client.player.getX();
         landingY = client.player.getY();
         landingZ = client.player.getZ();
-        sideOffset = sideTarget = 0.0f;
-        forwardOffset = forwardTarget = 0.0f;
+        steering.reset();
         fallTicks = 0;
         cameraActive = true;
     }
@@ -212,26 +202,12 @@ public final class IntroController {
     private void updateFall(MinecraftClient client) {
         if (!cameraActive) return;
         fallTicks = Math.min(CAMERA_FALL_TICKS, fallTicks + 1);
-        boolean left = client.options.leftKey.isPressed();
-        boolean right = client.options.rightKey.isPressed();
-        boolean forward = client.options.forwardKey.isPressed();
-        boolean back = client.options.backKey.isPressed();
-        if (left != right) {
-            sideTarget += left ? -STEER_ACCELERATION : STEER_ACCELERATION;
-        } else {
-            // Release the direction gradually instead of retaining full steering momentum.
-            sideTarget = MathHelper.lerp(0.12f, sideTarget, 0.0f);
-        }
-        sideTarget = MathHelper.clamp(sideTarget, -MAX_SIDE_STEER, MAX_SIDE_STEER);
-
-        if (forward != back) {
-            forwardTarget += forward ? STEER_ACCELERATION : -STEER_ACCELERATION;
-        } else {
-            forwardTarget = MathHelper.lerp(0.12f, forwardTarget, 0.0f);
-        }
-        forwardTarget = MathHelper.clamp(forwardTarget, -MAX_FORWARD_STEER, MAX_FORWARD_STEER);
-        sideOffset = MathHelper.lerp(STEER_RESPONSE, sideOffset, sideTarget);
-        forwardOffset = MathHelper.lerp(STEER_RESPONSE, forwardOffset, forwardTarget);
+        steering.tick(
+                client.options.leftKey.isPressed(),
+                client.options.rightKey.isPressed(),
+                client.options.forwardKey.isPressed(),
+                client.options.backKey.isPressed()
+        );
     }
 
     /** Finds a clear ground position under the steer-selected landing point. */
@@ -244,7 +220,7 @@ public final class IntroController {
         double rightZ = -Math.sin(radians);
         double forwardX = -Math.sin(radians);
         double forwardZ = Math.cos(radians);
-        double desiredX = anchorX + rightX * sideOffset + forwardX * forwardOffset;
+        double desiredX = anchorX + rightX * steering.sideOffset() + forwardX * steering.forwardOffset();
         double desiredZ = anchorZ + rightZ * sideOffset + forwardZ * forwardOffset;
 
         BlockPos origin = BlockPos.ofFloored(desiredX, landingY, desiredZ);
@@ -431,8 +407,8 @@ public final class IntroController {
             return MathHelper.lerp(t, cinematicX, landingX);
         }
         double radians = Math.toRadians(anchorYaw);
-        float side = MathHelper.lerp(tickProgress, sideOffset, sideTarget);
-        float forward = MathHelper.lerp(tickProgress, forwardOffset, forwardTarget);
+        float side = steering.interpolatedSide(tickProgress);
+        float forward = steering.interpolatedForward(tickProgress);
         return anchorX - Math.cos(radians) * side - Math.sin(radians) * forward;
     }
 
