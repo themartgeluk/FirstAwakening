@@ -9,6 +9,8 @@ A client-side cinematic first-entry sequence for **Minecraft Java 1.21.11 + Fabr
 - Fade to black and a branded interstitial with the supplied grass-block artwork as a rotating loader emblem, plus a progress indicator.
 - Camera movement begins underneath the fade/reveal, avoiding a stationary reveal followed by a sudden camera jump.
 - Two full eye-blink transitions during the camera-only sky-fall shot.
+- A fully scripted cinematic camera remains first-person throughout the intro; the landing shot uses a controlled camera push, impact shake, and smooth recovery instead of a third-person player view.
+- Separate, restrained first-person camera shake during ordinary gameplay falls, scaled by fall distance and downward speed.
 - The supplied falling-wind SFX starts exactly three seconds before the eyes-open reveal, loops as one continuous sound instance throughout the fall, and stops at landing or when the intro is cancelled.
 - Limited left/right camera steering during the fall (A/D by default).
 - Brief landing impact pulse and smooth camera transition back to the player's real first-person view.
