@@ -4,6 +4,7 @@ import dev.firstawakening.FirstAwakeningSounds;
 import dev.firstawakening.FallWindSoundInstance;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
+import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -13,6 +14,8 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Heightmap;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.math.random.Random;
 
 import java.util.UUID;
 
@@ -159,7 +162,16 @@ public final class IntroController {
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
                 }
                 if (phaseTicks == LANDING_FALL_TICKS && client.player != null) {
-                    client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.75f, 1.0f);
+                    client.getSoundManager().play(new PositionedSoundInstance(
+                            SoundEvents.ENTITY_PLAYER_BIG_FALL,
+                            SoundCategory.MASTER,
+                            0.9f,
+                            0.92f,
+                            Random.create(),
+                            landingX,
+                            landingY,
+                            landingZ
+                    ));
                 }
                 steering.center(0.22f);
                 advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
