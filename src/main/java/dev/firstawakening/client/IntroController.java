@@ -83,6 +83,7 @@ public final class IntroController {
         }
         if (!introConsumedForSession && client.player != null) {
             if (!IntroConfig.introEnabled() || SeenWorldStore.hasSeen(client)) {
+                dev.firstawakening.FirstAwakeningClient.LOGGER.info("Intro skipped: disabled in config or already seen in this world.");
                 introConsumedForSession = true;
                 phase = Phase.COMPLETE;
             } else {
@@ -95,6 +96,15 @@ public final class IntroController {
                 || client.player.isTouchingWater() || client.player.isInLava() || client.player.isOnFire()
                 || client.player.getHealth() < lastHealth
                 || client.player.getAbsorptionAmount() < lastAbsorption) {
+            dev.firstawakening.FirstAwakeningClient.LOGGER.warn("Intro aborted: player state changed (alive={}, spectator={}, flying={}, water={}, lava={}, fire={}, health={}, previousHealth={}, absorption={}, previousAbsorption={})",
+                    client.player != null && client.player.isAlive(),
+                    client.player != null && client.player.isSpectator(),
+                    client.player != null && client.player.getAbilities().flying,
+                    client.player != null && client.player.isTouchingWater(),
+                    client.player != null && client.player.isInLava(),
+                    client.player != null && client.player.isOnFire(),
+                    client.player == null ? 0 : client.player.getHealth(), lastHealth,
+                    client.player == null ? 0 : client.player.getAbsorptionAmount(), lastAbsorption);
             abortIntro(client);
             return;
         }
