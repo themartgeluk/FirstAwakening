@@ -147,8 +147,7 @@ public final class IntroController {
             case LANDING -> {
                 if (phaseTicks == 1) {
                     if (client.player != null) {
-                        client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(
-                                SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.75f, 1.0f));
+                        client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.75f, 1.0f);
                     }
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
                 }
