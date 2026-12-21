@@ -17,7 +17,8 @@ public final class FallWindSoundInstance extends MovingSoundInstance {
     public FallWindSoundInstance(SoundEvent event, float volume) {
         super(event, SoundCategory.PLAYERS, Random.create());
         this.targetVolume = Math.max(0.0f, Math.min(1.0f, volume));
-        this.volume = 0.0f;
+        // Avoid starting the sound at zero volume, which may be discarded.
+        this.volume = Math.max(0.01f, this.targetVolume / FADE_IN_TICKS);
         this.pitch = 1.0f;
         this.repeat = true;
         this.repeatDelay = 0;
