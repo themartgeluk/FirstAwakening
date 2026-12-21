@@ -30,7 +30,7 @@ public final class IntroController {
     private static final int EYES_OPEN_TICKS = 24;
     private static final int BLINK_TICKS = 12;
     private static final int BETWEEN_BLINKS_TICKS = 14;
-    private static final int FALLING_TICKS = 100;
+    private static final int FALLING_TICKS = 180;
     private static final int CAMERA_FALL_TICKS = REVEAL_TICKS + EYES_OPEN_TICKS
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_EMPTY_TICKS = 100;
@@ -38,7 +38,7 @@ public final class IntroController {
     private static final int RETURN_TICKS = 28;
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
-    private static final double FALL_HEIGHT = 140.0;
+    private static final double FALL_HEIGHT = 320.0;
     private static final int WIND_START_LOADING_TICK = 1;
     private static final double LANDING_CAMERA_DISTANCE = 3.4;
 

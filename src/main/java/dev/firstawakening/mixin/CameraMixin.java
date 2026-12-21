@@ -46,6 +46,20 @@ public abstract class CameraMixin {
                     intro.getCameraY(client, tickProgress),
                     intro.getCameraZ(tickProgress)
             );
+            // The scripted sky descent is a detached camera; a ray from the grounded
+            // player would otherwise clamp it against the underside of terrain.
+            if (intro.getPhase() == IntroController.Phase.DARKEN
+                    || intro.getPhase() == IntroController.Phase.LOADING
+                    || intro.getPhase() == IntroController.Phase.REVEAL
+                    || intro.getPhase() == IntroController.Phase.EYES_OPEN
+                    || intro.getPhase() == IntroController.Phase.FIRST_BLINK
+                    || intro.getPhase() == IntroController.Phase.BETWEEN_BLINKS
+                    || intro.getPhase() == IntroController.Phase.SECOND_BLINK
+                    || intro.getPhase() == IntroController.Phase.FALLING) {
+                this.setPos(desired.x, desired.y, desired.z);
+                this.setRotation(intro.getCameraYaw(client, tickProgress), intro.getCameraPitch(client, tickProgress));
+                return;
+            }
             var hit = area.raycast(new RaycastContext(
                     start, desired,
                     RaycastContext.ShapeType.COLLIDER,

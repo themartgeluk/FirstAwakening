@@ -56,24 +56,29 @@ public final class IntroOverlay {
         }
     }
 
-    /** Curved upper and lower lids close over the scene, rather than fading it. */
+    /** Draw opaque lids with a curved opening. At zero closure the whole
+     * viewport is visible; at full closure it is completely covered. */
     private static void renderEyelids(DrawContext context, int width, int height, float closure) {
         float amount = Math.max(0.0f, Math.min(1.0f, closure));
-        if (amount >= 0.995f) {
+        if (amount <= 0.0f) return;
+        if (amount >= 0.999f) {
             context.fill(0, 0, width, height, 0xFF000000);
             return;
         }
-        // The opening is almond-shaped, with a larger upper lid.
-        int step = 2;
-        float center = height * 0.52f;
-        float halfOpening = height * 0.5f * (1.0f - amount);
+        // Curvature vanishes as the lids open, so the final frame has no border.
+        // The upper lid travels farther than the lower one.
+        int step = 4;
+        float center = height * 0.53f;
         for (int x = 0; x < width; x += step) {
             float nx = (2.0f * (x + step * 0.5f) / width) - 1.0f;
-            float curve = 1.0f - 0.20f * nx * nx * amount;
-            int upper = Math.max(0, Math.round(center - halfOpening * curve));
-            int lower = Math.min(height, Math.round(center + halfOpening * curve));
-            context.fill(x, 0, Math.min(width, x + step), upper, 0xFF000000);
-            context.fill(x, lower, Math.min(width, x + step), height, 0xFF000000);
+            float edge = Math.min(1.0f, nx * nx);
+            float top = amount * (center + height * 0.10f * edge * (1.0f - amount));
+            float bottom = amount * (height - center + height * 0.10f * edge * (1.0f - amount));
+            int right = Math.min(width, x + step);
+            int upper = Math.max(0, Math.min(height, Math.round(top)));
+            int lower = Math.max(upper, Math.min(height, height - Math.round(bottom)));
+            context.fill(x, 0, right, upper, 0xFF000000);
+            context.fill(x, lower, right, height, 0xFF000000);
         }
     }
 
