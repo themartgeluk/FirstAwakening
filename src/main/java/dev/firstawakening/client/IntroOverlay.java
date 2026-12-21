@@ -36,6 +36,9 @@ public final class IntroOverlay {
             context.fill(0, 0, width, height, alphaByte << 24);
         }
 
+        float eyelid = controller.getEyelidClosure(tickProgress);
+        if (eyelid > 0.001f) renderEyelids(context, width, height, eyelid);
+
         if (phase == IntroController.Phase.LOADING) {
             // The branded loader is drawn over LevelLoadingScreen before the world appears.
             // Once the world exists, keep this short wind-only interval fully black.
@@ -50,6 +53,27 @@ public final class IntroOverlay {
             int barHeight = Math.max(8, Math.round(height * 0.065f));
             context.fill(0, 0, width, barHeight, 0xC9000000);
             context.fill(0, height - barHeight, width, height, 0xC9000000);
+        }
+    }
+
+    /** Curved upper and lower lids close over the scene, rather than fading it. */
+    private static void renderEyelids(DrawContext context, int width, int height, float closure) {
+        float amount = Math.max(0.0f, Math.min(1.0f, closure));
+        if (amount >= 0.995f) {
+            context.fill(0, 0, width, height, 0xFF000000);
+            return;
+        }
+        // The opening is almond-shaped, with a larger upper lid.
+        int step = 2;
+        float center = height * 0.52f;
+        float halfOpening = height * 0.5f * (1.0f - amount);
+        for (int x = 0; x < width; x += step) {
+            float nx = (2.0f * (x + step * 0.5f) / width) - 1.0f;
+            float curve = 1.0f - 0.20f * nx * nx * amount;
+            int upper = Math.max(0, Math.round(center - halfOpening * curve));
+            int lower = Math.min(height, Math.round(center + halfOpening * curve));
+            context.fill(x, 0, Math.min(width, x + step), upper, 0xFF000000);
+            context.fill(x, lower, Math.min(width, x + step), height, 0xFF000000);
         }
     }
 

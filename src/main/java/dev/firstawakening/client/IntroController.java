@@ -26,11 +26,11 @@ public final class IntroController {
     private static final IntroController INSTANCE = new IntroController();
     private static final int DARKEN_TICKS = 24;
     private static final int LOADING_TICKS = 60;
-    private static final int REVEAL_TICKS = 20;
+    private static final int REVEAL_TICKS = 50;
     private static final int EYES_OPEN_TICKS = 24;
-    private static final int BLINK_TICKS = 6;
+    private static final int BLINK_TICKS = 12;
     private static final int BETWEEN_BLINKS_TICKS = 14;
-    private static final int FALLING_TICKS = 55;
+    private static final int FALLING_TICKS = 100;
     private static final int CAMERA_FALL_TICKS = REVEAL_TICKS + EYES_OPEN_TICKS
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_EMPTY_TICKS = 100;
@@ -412,9 +412,19 @@ public final class IntroController {
         return switch (phase) {
             case DARKEN -> smooth(time / (float) DARKEN_TICKS);
             case LOADING -> 1.0f;
+            case REVEAL -> 0.0f;
+            case FIRST_BLINK, SECOND_BLINK -> 0.0f;
+            case LANDING -> 0.16f * (1.0f - smooth(time / (float) LANDING_TICKS));
+            default -> 0.0f;
+        };
+    }
+
+    /** Eyelid closure, independent of the full-screen transition fade. */
+    public float getEyelidClosure(float tickProgress) {
+        float time = phaseTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f);
+        return switch (phase) {
             case REVEAL -> 1.0f - smooth(time / (float) REVEAL_TICKS);
             case FIRST_BLINK, SECOND_BLINK -> blink(time / (float) BLINK_TICKS);
-            case LANDING -> 0.16f * (1.0f - smooth(time / (float) LANDING_TICKS));
             default -> 0.0f;
         };
     }
