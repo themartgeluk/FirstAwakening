@@ -30,7 +30,7 @@ public final class IntroController {
     private static final int EYES_OPEN_TICKS = 24;
     private static final int BLINK_TICKS = 12;
     private static final int BETWEEN_BLINKS_TICKS = 14;
-    private static final int FALLING_TICKS = 180;
+    private static final int FALLING_TICKS = 400;
     private static final int CAMERA_FALL_TICKS = REVEAL_TICKS + EYES_OPEN_TICKS
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_EMPTY_TICKS = 100;
@@ -451,16 +451,16 @@ public final class IntroController {
     public double getCameraY(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
             double cinematicY = landingY + 2.0;
-            if (phase == Phase.LANDING_EMPTY) return landingY + 12.0;
+            if (phase == Phase.LANDING_EMPTY) return landingY + 1.65;
             if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) {
                 float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-                return MathHelper.lerp(smooth(t), landingY + 12.0, cinematicY);
+                return MathHelper.lerp(smooth(t), landingY + 1.65, cinematicY);
             }
             float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             double playerEyeY = client.player != null ? client.player.getEyeY() : landingY + 1.62;
             return MathHelper.lerp(t, cinematicY, playerEyeY);
         }
-        float progress = smooth((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS);
+        float progress = MathHelper.clamp((fallTicks + MathHelper.clamp(tickProgress, 0.0f, 1.0f)) / (float) CAMERA_FALL_TICKS, 0.0f, 1.0f);
         return anchorY + FALL_HEIGHT * (1.0 - progress * progress);
     }
 

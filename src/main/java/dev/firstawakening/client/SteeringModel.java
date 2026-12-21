@@ -6,12 +6,12 @@ package dev.firstawakening.client;
  * positions each rendered frame to avoid visible 20 Hz snapping.
  */
 public final class SteeringModel {
-    private static final float MAX_SIDE = 4.0f;
-    private static final float MAX_FORWARD = 5.0f;
-    private static final float SIDE_ACCELERATION = 0.012f;
-    private static final float FORWARD_ACCELERATION = 0.014f;
-    private static final float MAX_SIDE_SPEED = 0.14f;
-    private static final float MAX_FORWARD_SPEED = 0.16f;
+    private static final float MAX_SIDE = 12.0f;
+    private static final float MAX_FORWARD = 12.0f;
+    private static final float SIDE_ACCELERATION = 0.08f;
+    private static final float FORWARD_ACCELERATION = 0.08f;
+    private static final float MAX_SIDE_SPEED = 0.28f;
+    private static final float MAX_FORWARD_SPEED = 0.28f;
     private static final float DRAG = 0.72f;
     private static final float RETURN_FORCE = 0.035f;
 
@@ -38,7 +38,7 @@ public final class SteeringModel {
         if (negative != positive) {
             velocity += negative ? -acceleration : acceleration;
         } else {
-            velocity = (velocity - offset * RETURN_FORCE) * DRAG;
+            velocity *= DRAG;
         }
         return clamp(velocity, -maxSpeed, maxSpeed);
     }
