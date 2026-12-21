@@ -35,6 +35,7 @@ public final class IntroController {
             + BLINK_TICKS + BETWEEN_BLINKS_TICKS + BLINK_TICKS + FALLING_TICKS;
     private static final int LANDING_EMPTY_TICKS = 100;
     private static final int LANDING_TICKS = 45;
+    private static final int LANDING_FALL_TICKS = 28;
     private static final int RETURN_TICKS = 28;
     private static final float FALL_SHAKE = 0.42f;
     private static final float LANDING_SHAKE = 1.35f;
@@ -155,10 +156,10 @@ public final class IntroController {
             }
             case LANDING -> {
                 if (phaseTicks == 1) {
-                    if (client.player != null) {
-                        client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.75f, 1.0f);
-                    }
                     client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+                }
+                if (phaseTicks == LANDING_FALL_TICKS && client.player != null) {
+                    client.player.playSound(SoundEvents.ENTITY_PLAYER_BIG_FALL, 0.75f, 1.0f);
                 }
                 steering.center(0.22f);
                 advanceAfter(LANDING_TICKS, Phase.RETURN_TO_PLAYER);
@@ -533,8 +534,8 @@ public final class IntroController {
     }
     public float getLandingFallRenderOffset(float tickProgress) {
         if (phase != Phase.LANDING) return 0.0f;
-        float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-        return 55.0f * (1.0f - t * t);
+        float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_FALL_TICKS, 0.0f, 1.0f);
+        return 20.0f * (1.0f - t * t);
     }
 
     private static float blink(float value) {
