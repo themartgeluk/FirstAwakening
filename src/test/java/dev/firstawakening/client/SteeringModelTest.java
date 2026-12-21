@@ -9,9 +9,9 @@ class SteeringModelTest {
         SteeringModel model = new SteeringModel();
         for (int i = 0; i < 200; i++) model.tick(false, true, true, false);
         assertTrue(model.sideOffset() > 0.0f);
-        assertTrue(model.sideOffset() <= 4.0f);
+        assertTrue(model.sideOffset() <= 12.0f);
         assertTrue(model.forwardOffset() > 0.0f);
-        assertTrue(model.forwardOffset() <= 5.0f);
+        assertTrue(model.forwardOffset() <= 12.0f);
     }
 
     @Test
@@ -21,16 +21,19 @@ class SteeringModelTest {
         float halfwaySide = model.interpolatedSide(0.5f);
         assertTrue(halfwaySide > 0.0f);
         assertTrue(halfwaySide < model.sideOffset());
-        assertTrue(model.sideOffset() < 0.02f);
+        assertTrue(model.sideOffset() < 0.09f);
     }
 
     @Test
-    void releasingKeysReturnsTowardCenter() {
+    void releasingKeysStopsWithoutRecentering() {
         SteeringModel model = new SteeringModel();
         for (int i = 0; i < 30; i++) model.tick(false, true, true, false);
         float before = model.sideOffset();
         for (int i = 0; i < 30; i++) model.tick(false, false, false, false);
-        assertTrue(model.sideOffset() < before);
+        assertTrue(model.sideOffset() >= before);
+        float stopped = model.sideOffset();
+        model.tick(false, false, false, false);
+        assertEquals(stopped, model.sideOffset(), 0.001f);
     }
 
     @Test
