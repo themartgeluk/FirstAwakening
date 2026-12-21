@@ -53,6 +53,8 @@ public final class IntroController {
     private boolean cameraActive;
     private boolean perspectiveOverridden;
     private boolean windStarted;
+    private int windCheckTicks;
+    private boolean windRetryAttempted;
     private FallWindSoundInstance windSound;
     private ClientWorld lastWorld;
     private double anchorX, anchorY, anchorZ;
@@ -137,6 +139,7 @@ public final class IntroController {
                     windStarted = true;
                     playWind(client);
                 }
+                checkWindPlayback(client);
                 advanceAfter(LOADING_TICKS, Phase.REVEAL);
             }
             case REVEAL -> {
@@ -200,6 +203,22 @@ public final class IntroController {
         if (windSound != null && client.getSoundManager().isPlaying(windSound)) return;
         windSound = FirstAwakeningSounds.createFallWindLoop(IntroConfig.windVolume());
         client.getSoundManager().play(windSound);
+        windCheckTicks = 0;
+        dev.firstawakening.FirstAwakeningClient.LOGGER.info(
+                "Started cinematic wind (volume={}); resource present={}",
+                IntroConfig.windVolume(), client.getResourceManager().getResource(
+                        net.minecraft.util.Identifier.of("firstawakening", "sounds/fall_wind.ogg")).isPresent());
+    }
+
+    private void checkWindPlayback(MinecraftClient client) {
+        if (windSound == null || ++windCheckTicks != 20) return;
+        boolean playing = client.getSoundManager().isPlaying(windSound);
+        dev.firstawakening.FirstAwakeningClient.LOGGER.info("Cinematic wind playback after 20 ticks: {}", playing);
+        if (!playing && !windRetryAttempted) {
+            windRetryAttempted = true;
+            dev.firstawakening.FirstAwakeningClient.LOGGER.warn("Wind playback stopped; retrying once.");
+            playWind(client);
+        }
     }
 
     private void stopWind(MinecraftClient client) {
@@ -208,6 +227,8 @@ public final class IntroController {
             windSound = null;
         }
         windStarted = false;
+        windRetryAttempted = false;
+        windCheckTicks = 0;
     }
 
     private void beginIntro(MinecraftClient client) {
@@ -241,6 +262,7 @@ public final class IntroController {
 
     private void updateFall(MinecraftClient client) {
         if (!cameraActive) return;
+        checkWindPlayback(client);
         fallTicks = Math.min(CAMERA_FALL_TICKS, fallTicks + 1);
         steering.tick(
                 client.options.leftKey.isPressed(),
