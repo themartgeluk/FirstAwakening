@@ -4,11 +4,15 @@
   "version": "${version}",
   "name": "First Awakening",
   "description": "A cinematic first-entry sequence for Minecraft worlds.",
-  "authors": ["themartgeluk"],
+  "authors": [
+    "themartgeluk"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.firstawakening.FirstAwakeningClient"]
+    "client": [
+      "dev.firstawakening.FirstAwakeningClient"
+    ]
   },
   "mixins": [
     "firstawakening.mixins.json"
@@ -17,6 +21,12 @@
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",
     "java": ">=21",
-    "fabric-api": "*"
+    "fabric-api": ">=0.141.7"
+  },
+  "icon": "assets/firstawakening/textures/gui/grass_block_spinner.png",
+  "contact": {
+    "homepage": "https://github.com/themartgeluk/FirstAwakening",
+    "sources": "https://github.com/themartgeluk/FirstAwakening",
+    "issues": "https://github.com/themartgeluk/FirstAwakening/issues"
   }
 }

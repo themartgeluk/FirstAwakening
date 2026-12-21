@@ -1,10 +1,14 @@
 package dev.firstawakening.mixin;
 
 import dev.firstawakening.client.IntroController;
+import dev.firstawakening.client.IntroConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,10 +37,42 @@ public abstract class CameraMixin {
     ) {
         MinecraftClient client = MinecraftClient.getInstance();
         IntroController intro = IntroController.getInstance();
-        if (client.player == null) return;
+        if (client.player == null || focusedEntity == null) return;
 
         if (intro.isCameraActive()) {
-            this.setPos(intro.getCameraX(), intro.getCameraY(tickProgress), intro.getCameraZ());
+            Vec3d start = focusedEntity.getCameraPosVec(tickProgress);
+            Vec3d desired = new Vec3d(
+                    intro.getCameraX(tickProgress),
+                    intro.getCameraY(client, tickProgress),
+                    intro.getCameraZ(tickProgress)
+            );
+            // The scripted sky descent is a detached camera; a ray from the grounded
+            // player would otherwise clamp it against the underside of terrain.
+            if (intro.getPhase() == IntroController.Phase.DARKEN
+                    || intro.getPhase() == IntroController.Phase.LOADING
+                    || intro.getPhase() == IntroController.Phase.REVEAL
+                    || intro.getPhase() == IntroController.Phase.EYES_OPEN
+                    || intro.getPhase() == IntroController.Phase.FIRST_BLINK
+                    || intro.getPhase() == IntroController.Phase.BETWEEN_BLINKS
+                    || intro.getPhase() == IntroController.Phase.SECOND_BLINK
+                    || intro.getPhase() == IntroController.Phase.FALLING) {
+                this.setPos(desired.x, desired.y, desired.z);
+                this.setRotation(intro.getCameraYaw(client, tickProgress), intro.getCameraPitch(client, tickProgress));
+                return;
+            }
+            var hit = area.raycast(new RaycastContext(
+                    start, desired,
+                    RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE,
+                    focusedEntity
+            ));
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                Vec3d direction = desired.subtract(start).normalize();
+                Vec3d clamped = hit.getPos().subtract(direction.multiply(0.18));
+                this.setPos(clamped.x, clamped.y, clamped.z);
+            } else {
+                this.setPos(desired.x, desired.y, desired.z);
+            }
             this.setRotation(
                     intro.getCameraYaw(client, tickProgress),
                     intro.getCameraPitch(client, tickProgress)
@@ -45,7 +81,7 @@ public abstract class CameraMixin {
         }
 
         // A separate, restrained first-person shake for ordinary gameplay falls.
-        if (client.options.getPerspective() != Perspective.FIRST_PERSON) return;
+        if (!IntroConfig.fallShakeEnabled() || client.options.getPerspective() != Perspective.FIRST_PERSON) return;
         double downwardSpeed = -client.player.getVelocity().y;
         float distance = (float) client.player.fallDistance;
         if (distance < 2.0f || downwardSpeed < 0.12) return;
