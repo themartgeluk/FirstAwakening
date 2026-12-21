@@ -461,11 +461,11 @@ public final class IntroController {
 
     public double getCameraY(MinecraftClient client, float tickProgress) {
         if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING || phase == Phase.RETURN_TO_PLAYER) {
-            double cinematicY = landingY + 2.0;
-            if (phase == Phase.LANDING_EMPTY) return landingY + 1.65;
+            double cinematicY = landingY + 1.15;
+            if (phase == Phase.LANDING_EMPTY) return landingY + 1.15;
             if (phase == Phase.LANDING_EMPTY || phase == Phase.LANDING) {
                 float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
-                return MathHelper.lerp(smooth(t), landingY + 1.65, cinematicY);
+                return cinematicY;
             }
             float t = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
             double playerEyeY = client.player != null ? client.player.getEyeY() : landingY + 1.62;
@@ -507,12 +507,12 @@ public final class IntroController {
     }
 
     public float getCameraPitch(MinecraftClient client, float tickProgress) {
-        if (phase == Phase.LANDING_EMPTY) return 55.0f;
+        if (phase == Phase.LANDING_EMPTY) return 19.0f;
         if (phase == Phase.LANDING) {
             float t = MathHelper.clamp((phaseTicks + tickProgress) / (float) LANDING_TICKS, 0.0f, 1.0f);
             float impact = IntroConfig.fallShakeEnabled() ? (1.0f - smooth((phaseTicks + tickProgress) / 6.0f)) * LANDING_SHAKE : 0.0f;
             float settle = (float) Math.cos((phaseTicks + tickProgress) * 1.55f) * impact * 0.55f;
-            return MathHelper.lerp(smooth(t), 55.0f, 18.0f) + settle;
+            return MathHelper.lerp(smooth(t), 19.0f, 8.0f) + settle;
         }
         if (phase == Phase.RETURN_TO_PLAYER && client.player != null) {
             float amount = smooth((phaseTicks + tickProgress) / (float) RETURN_TICKS);
